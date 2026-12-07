@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Roll-Off">
+<meta name="theme-color" content="#f2f1ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151515" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Roll-Off Dispatch</title>
+<style>
+:root{
+  --bg:#f2f1ee;--card:#fff;--ink:#1b1b1a;--mute:#6b6a66;--line:#dedbd4;
+  --accent:#e8590c;--accent-ink:#fff;--soft:#ebe9e4;
+  --drop:#2563c9;--pickup:#b45309;--swap:#7c3aed;
+  --good:#237a4b;--warn:#b7791f;--bad:#c62828;
+  --shadow:0 1px 2px rgba(0,0,0,.06);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#151515;--card:#212121;--ink:#f1efea;--mute:#a09d96;--line:#3a3936;
+  --accent:#ff7a2f;--accent-ink:#1a1a1a;--soft:#2c2b29;
+  --drop:#6ea4ff;--pickup:#f0a64a;--swap:#b69cff;
+  --good:#5fd08c;--warn:#f0b64a;--bad:#ff7b72;--shadow:none;
+  color-scheme:dark;
+}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+html.locked{overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+#hdr{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+#hdr h1{font-size:20px;line-height:1.1;margin:0;font-weight:800;letter-spacing:-.01em;flex:1;min-width:0}
+#hdr h1 small{display:block;font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.02em;text-transform:uppercase;margin-bottom:2px}
+.icon-btn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;padding:0}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn.mv{width:40px;height:40px;font-size:14px}.icon-btn:disabled{opacity:.3}
+main{padding:12px 16px calc(96px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+#tabs button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);padding:4px 0;cursor:pointer;min-height:48px}
+#tabs button svg{width:24px;height:24px}
+#tabs button.on{color:var(--accent)}
+#fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:6;height:52px;padding:0 20px 0 16px;border-radius:26px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;display:flex;align-items:center;gap:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+#fab svg{width:22px;height:22px}
+#fab[hidden]{display:none}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:20px 0 8px;font-weight:700;display:flex;align-items:center;gap:8px}
+h2 .n{background:var(--soft);border-radius:10px;padding:1px 8px;font-size:12px;letter-spacing:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
+.stack{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;align-items:center;gap:8px}
+.spacer{flex:1}
+.mute{color:var(--mute)}
+.sm{font-size:13px}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;background:var(--soft);white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.t-drop{color:var(--drop)}.t-pickup{color:var(--pickup)}.t-swap{color:var(--swap)}
+.s-yard{color:var(--good)}.s-onsite{color:var(--drop)}.s-transit{color:var(--warn)}.s-repair{color:var(--bad)}
+.pill.plain{color:var(--ink)}
+.pill.bad{color:var(--bad)}.pill.warn{color:var(--warn)}.pill.good{color:var(--good)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px}
+.btn.sm{padding:6px 12px;min-height:34px;font-size:14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad)}
+.btn.block{width:100%}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 13px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer;flex:none}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center;cursor:pointer;font:inherit}
+.stat b{display:block;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.datebar{display:flex;align-items:center;gap:8px;margin:2px 0 12px}
+.datebar .day{flex:1;text-align:center;font-weight:800;font-size:17px;position:relative}
+.datebar .day small{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.datebar input[type=date]{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.alert{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);border-left:5px solid var(--bad);background:var(--card);border-radius:12px;padding:10px 12px;cursor:pointer;font-weight:600}
+.alert.warn{border-left-color:var(--warn)}
+.alert.info{border-left-color:var(--drop)}
+.job{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--mute);border-radius:14px;padding:11px 13px;box-shadow:var(--shadow);cursor:pointer}
+.job.k-drop{border-left-color:var(--drop)}.job.k-pickup{border-left-color:var(--pickup)}.job.k-swap{border-left-color:var(--swap)}
+.job.done{opacity:.6}
+.job-name{font-weight:800;font-size:17px;margin-top:6px;overflow-wrap:anywhere}
+.job-addr{color:var(--mute);overflow-wrap:anywhere}
+.job-box{margin-top:4px;font-weight:600;font-variant-numeric:tabular-nums}
+.job-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.job-actions .primary{margin-left:auto}
+.grp-h{display:flex;align-items:baseline;gap:8px;margin:18px 0 8px}
+.grp-h b{font-size:16px}
+.bar{height:5px;border-radius:3px;background:var(--soft);overflow:hidden;margin:0 0 8px}
+.bar i{display:block;height:100%;background:var(--good)}
+.box{display:flex;gap:12px;align-items:center;cursor:pointer}
+.box .lbl{font-size:20px;font-weight:800;min-width:64px;font-variant-numeric:tabular-nums}
+.box .meta{flex:1;min-width:0}
+.box .meta div{overflow-wrap:anywhere}
+.box>.stack{flex:none}
+.box .row{flex-wrap:wrap}
+.box .row span{white-space:nowrap}
+.empty{text-align:center;color:var(--mute);padding:28px 12px}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+.search{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+/* sheet */
+#sheet{position:fixed;inset:0;z-index:20;display:none}
+#sheet.open{display:block}
+#sheet .back{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+#sheet .pane{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto;-webkit-overflow-scrolling:touch}
+.pane h3{margin:0 0 12px;font-size:20px;display:flex;align-items:center;gap:8px}
+.pane h3 .x{margin-left:auto}
+.f{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.f>label,.f>span.l{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.f input:not([type=checkbox]):not([type=radio]):not([type=hidden]),.f select,.f textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:11px 12px;font-size:16px;min-height:44px}
+.f textarea{min-height:70px;resize:vertical}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg label{flex:1;text-align:center;padding:11px 4px;font-weight:700;cursor:pointer;border-right:1px solid var(--line)}
+.seg label:last-child{border-right:0}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg input:checked+span{color:var(--accent)}
+.seg label:has(input:checked){background:var(--soft);box-shadow:inset 0 -3px 0 var(--accent)}
+.chk{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:12px}
+.chk input{width:22px;height:22px}
+.actions{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.actions .btn{flex:1}
+.kv{display:grid;grid-template-columns:90px 1fr;gap:6px 10px;margin:8px 0 14px}
+.kv dt{color:var(--mute);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding-top:2px}
+.kv dd{margin:0;overflow-wrap:anywhere}
+#printArea{display:none}
+@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important;color:#000;background:#fff;padding:24px;font:14px/1.4 -apple-system,Helvetica,Arial,sans-serif}#printArea table{width:100%;border-collapse:collapse;margin:16px 0}#printArea th,#printArea td{padding:6px 4px;border-bottom:1px solid #ccc;text-align:left}#printArea .r{text-align:right}}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.tile span{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+.tile b{font-size:18px;font-variant-numeric:tabular-nums}
+.aging{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;text-align:center}
+.aging div{background:var(--soft);border-radius:10px;padding:6px 2px}
+.aging b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
+.aging span{font-size:11px;color:var(--mute);font-weight:700}
+.line{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.line .f{margin-bottom:8px}
+.tot{display:flex;justify-content:space-between;padding:3px 0;font-variant-numeric:tabular-nums}
+.tot.big{font-size:20px;font-weight:800;border-top:2px solid var(--ink);margin-top:4px;padding-top:8px}
+#picker{position:fixed;inset:0;z-index:25;display:none}
+#picker.open{display:block}
+#picker .back{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+#picker .pane{position:absolute;left:0;right:0;bottom:0;max-height:88%;display:flex;flex-direction:column;background:var(--bg);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+.plist{overflow-y:auto;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.prow{display:flex;align-items:center;gap:10px;min-height:60px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;cursor:pointer;width:100%}
+.prow>span{flex:1;min-width:0}
+.prow b{font-size:17px}
+.prow small{display:block;color:var(--mute);overflow-wrap:anywhere}
+.prow.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.prow .ck{color:var(--accent);font-weight:800;font-size:20px}
+.pickbtn{width:100%;min-height:52px;display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:600;cursor:pointer}
+.pickbtn span{flex:1;min-width:0;overflow-wrap:anywhere}
+.pickbtn.ph span{color:var(--mute);font-weight:500}
+.pickbtn i{font-style:normal;color:var(--mute);font-size:22px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{position:relative}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt span{display:block;min-height:46px;line-height:44px;padding:0 18px;border:1px solid var(--line);background:var(--card);border-radius:12px;font-weight:700;cursor:pointer}
+.opt input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.opt input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.stepper{display:flex;gap:8px;align-items:stretch}
+.stepper button{width:60px;min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:26px;font-weight:700;cursor:pointer;line-height:1}
+.stepper input{text-align:center;font-weight:800;font-size:20px}
+.hint{font-size:13px;color:var(--mute);margin:0}
+#toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:30;display:none;max-width:90%;text-align:center}
+#toast.show{display:block}
+</style>
+</head>
+<body>
+<header id="hdr"></header>
+<main id="view"></main>
+<button id="fab" data-act="fab" hidden></button>
+<nav id="tabs"></nav>
+<div id="sheet"></div>
+<div id="picker"></div>
+<div id="toast" role="status"></div>
+<div id="printArea"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const KEY='rolloff.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((parse(a)-parse(b))/864e5);
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+function dayLabel(s){
+  const d=diff(s,today());
+  const base=parse(s).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  return d===0?'Today':d===1?'Tomorrow':d===-1?'Yesterday':base;
+}
+const fullDay=s=>parse(s).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+const shortDay=s=>parse(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+function fmtTime(t){if(!t)return'';const [h,m]=t.split(':').map(Number);return ((h%12)||12)+':'+pad(m)+' '+(h<12?'AM':'PM')}
+const WIN={am:'Morning',any:'Anytime',pm:'Afternoon'};
+const TYPE={drop:'Drop off',pickup:'Pick up',swap:'Swap'};
+const SIZES=[10,15,20,30,40];
+const mapUrl=a=>'https://maps.apple.com/?q='+encodeURIComponent(a);
+const telUrl=p=>'tel:'+String(p).replace(/[^\d+]/g,'');
+const ICON={
+  today:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  jobs:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  boxes:'<path d="M3 9h18l-2 11H5L3 9zM4 9l1-4h14l1 4"/>',
+  fleet:'<path d="M2 6h11v11H2zM13 10h4.5L21 13.5V17h-8"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  people:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  money:'<circle cx="12" cy="12" r="9"/><path d="M14.5 9c-.4-1-1.4-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.2-.6-2.6-1.6M12 5.5v13"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  left:'<path d="M15 5l-7 7 7 7"/>',right:'<path d="M9 5l7 7-7 7"/>'
+};
+const svg=(k,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+
+/* ---------- data ---------- */
+const blank=()=>({v:1,settings:{business:'Roll-Off Dispatch',rentalDays:7,lastBackup:'',phone:'',address:'',prices:{10:350,15:400,20:450,30:550,40:650},extraDayFee:15,taxRate:0,dueDays:7,nextInvoice:1001,defaultDumpId:'',templates:{confirm:'Hi {name}, this is {business}. We have your dumpster {type} scheduled for {date}, {window}, at {address}. Please reply if anything changes. Thank you!',ontheway:'Hi {name}, this is {business}. We are on our way to {address} for your dumpster {type}. See you soon!',remind:'Hi {name}, this is {business}. Your dumpster at {address} is due for pickup {due}. Reply with a good time, or let us know if you would like extra days. Thank you!',overdue:'Hi {name}, this is {business}. A friendly note that your dumpster at {address} is {over} past its rental term. Extra days are {fee} per day. Let us know when you are ready for pickup. Thank you!',pay:'Hi {name}, this is {business}. A friendly reminder that invoice #{num} for {total} is still open. Let us know if you have any questions. Thank you!'}},boxes:[],trucks:[],drivers:[],customers:[],jobs:[],invoices:[],locations:[],transfers:[]});
+let db=load();
+function load(){
+  try{
+    const r=localStorage.getItem(KEY);
+    if(r){const d=JSON.parse(r);const b=blank();return Object.assign(b,d,{settings:Object.assign(b.settings,d.settings||{})})}
+  }catch(e){}
+  return blank();
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Could not save. Storage is full or blocked.')}
+}
+const by=(list,id)=>list.find(x=>x.id===id);
+const money=n=>(Number(n)||0).toLocaleString('en-US',{style:'currency',currency:'USD'});
+const invTotals=i=>{const sub=i.lines.reduce((t,l)=>t+(Number(l.qty)||0)*(Number(l.rate)||0),0);const tax=Math.round(sub*(Number(i.taxRate)||0))/100;return {sub:Math.round(sub*100)/100,tax,total:Math.round((sub+tax)*100)/100}};
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+const smsUrl=(phone,body)=>'sms:'+String(phone).replace(/[^\d+]/g,'')+(isIOS?'&':'?')+'body='+encodeURIComponent(body);
+const fillTpl=(t,c)=>String(t).replace(/\{(\w+)\}/g,(m,k)=>c[k]!=null?c[k]:m);
+const tpl=k=>db.settings.templates&&db.settings.templates[k]||blank().settings.templates[k];
+const invDue=i=>addDays(i.date,Number(db.settings.dueDays)||0);
+const inv=id=>by(db.invoices,id);
+const loc=id=>by(db.locations,id);
+const yards=()=>db.locations.filter(l=>l.kind==='yard'&&l.active!==false);
+const dumps=()=>db.locations.filter(l=>l.kind==='dump'&&l.active!==false);
+const defaultYard=()=>yards()[0];
+const defaultDump=()=>{const d=loc(db.settings.defaultDumpId);return d&&d.active!==false?d:dumps()[0]};
+const boxYard=b=>b.yardId&&loc(b.yardId)?b.yardId:((defaultYard()||{}).id||'');
+const yardName=id=>(loc(id)||{}).name||'';
+const box=id=>by(db.boxes,id), cust=id=>by(db.customers,id), truck=id=>by(db.trucks,id), driver=id=>by(db.drivers,id), job=id=>by(db.jobs,id);
+
+/* ---------- ui state ---------- */
+const ui={moneyView:'invoices',period:'month',yardFilter:'all',invFilter:'unpaid',tab:'today',date:today(),jobsView:'upcoming',jobsType:'all',boxFilter:'all',q:'',sheet:null,draft:null};
+const isOpen=j=>j.status==='scheduled'||j.status==='enroute';
+function timeKey(j){return j.time||({am:'08:00',any:'12:00',pm:'13:00'})[j.window||'any']}
+const cmpRoute=(a,b)=>((a.seq!=null?a.seq:1e9)-(b.seq!=null?b.seq:1e9))||cmpJob(a,b);
+const cmpJob=(a,b)=>a.date.localeCompare(b.date)||timeKey(a).localeCompare(timeKey(b))||(a.created||0)-(b.created||0);
+
+function rental(b){
+  if(!b||b.status!=='onsite'||!b.rental)return null;
+  const r=b.rental,due=addDays(r.since,r.days),over=diff(today(),due);
+  let text,cls;
+  if(over>0){text=plural(over,'day')+' overdue';cls='bad'}
+  else if(over===0){text='Due today';cls='warn'}
+  else if(over===-1){text='1 day left';cls='plain'}
+  else{text=(-over)+' days left';cls='plain'}
+  return {over,due,text,cls};
+}
+function who(r){const c=cust(r.customerId);return c?c.name:(r.who||'Customer')}
+function boxName(id){const b=box(id);return b?b.label:'?'}
+function boxFull(b){return b.label+' · '+b.size+' yd'}
+function jobWho(j){const c=cust(j.customerId);return c?c.name:(j.who||'Customer')}
+function jobPhone(j){const c=cust(j.customerId);return c?c.phone:''}
+
+/* ---------- render ---------- */
+function render(){
+  const titles={today:['Dispatch',db.settings.business],jobs:['Jobs','All scheduled work'],boxes:['Dumpsters','Inventory'],fleet:['Fleet','Trucks and drivers'],people:['Customers','Who rents from you'],money:['Money','Invoices and A/R']};
+  const [t,sub]=titles[ui.tab];
+  $('#hdr').innerHTML=`<h1><small>${esc(sub)}</small>${esc(t)}</h1><button class="icon-btn" data-act="settings" aria-label="Settings">${svg('gear')}</button>`;
+  $('#view').innerHTML=({today:vToday,jobs:vJobs,boxes:vBoxes,fleet:vFleet,people:vPeople,money:vMoney})[ui.tab]();
+  $('#tabs').innerHTML=[['today','Today'],['jobs','Jobs'],['boxes','Boxes'],['fleet','Fleet'],['people','Clients'],['money','Money']]
+    .map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${ui.tab===k?'on':''}" aria-label="${l}">${svg(k)}<span>${l}</span></button>`).join('');
+  const fab=$('#fab');
+  const f={today:'Job',jobs:'Job',boxes:'Dumpster',people:'Customer'}[ui.tab];
+  fab.hidden=!f;
+  fab.innerHTML=f?`${svg('plus',2.5)}${f}`:'';
+}
+
+function counts(){
+  const c={yard:0,onsite:0,transit:0,repair:0};
+  db.boxes.forEach(b=>c[b.status]++);
+  return c;
+}
+
+function vToday(){
+  const c=counts(), t=today();
+  const overdue=db.boxes.filter(b=>{const r=rental(b);return r&&r.over>0}).length;
+  const dueToday=db.boxes.filter(b=>{const r=rental(b);return r&&r.over===0}).length;
+  const missed=db.jobs.filter(j=>isOpen(j)&&j.date<t).length;
+  let h='';
+  if(!db.boxes.length&&!db.jobs.length){
+    h+=`<div class="card empty"><b>Welcome</b>Set up your dumpsters, trucks and drivers in a few quick steps, then schedule jobs. Or load sample data to look around.<div class="stack" style="margin-top:14px"><button class="btn primary" data-act="wiz">Start setup</button><button class="btn" data-act="sample">Load sample data</button></div></div>`;
+  }
+  h+=`<div class="stats">${[['yard','Yard'],['onsite','On site'],['transit','Transit'],['repair','Repair']].map(([k,l])=>`<button class="stat" data-act="goboxes" data-v="${k}"><b class="s-${k}" style="color:var(--${k==='yard'?'good':k==='onsite'?'drop':k==='transit'?'warn':'bad'})">${c[k]}</b><span class="mute">${l}</span></button>`).join('')}</div>`;
+  if(yards().length>1){const yc=db.boxes.filter(b=>b.status==='yard');h+=`<div class="sm mute" style="margin-top:8px;text-align:center">In yard: ${yards().map(y=>esc(y.name)+' <b style="color:var(--ink)">'+yc.filter(b=>boxYard(b)===y.id).length+'</b>').join(' · ')}</div>`}
+  const al=[];
+  if(overdue)al.push(`<button class="alert" data-act="goboxes" data-v="onsite"><span><b>${plural(overdue,'dumpster')} overdue</b><br><span class="mute sm">Tap to see who has them</span></span></button>`);
+  if(dueToday)al.push(`<button class="alert warn" data-act="goboxes" data-v="onsite"><span><b>${plural(dueToday,'dumpster')} due today</b><br><span class="mute sm">Schedule the pickups</span></span></button>`);
+  if(missed)al.push(`<button class="alert warn" data-act="gojobs"><span><b>${plural(missed,'job')} from earlier days still open</b><br><span class="mute sm">Complete, move or cancel them</span></span></button>`);
+  const sa=svcAlerts();
+  if(sa.over||sa.soon)al.push(`<button class="alert ${sa.over?'':'warn'}" data-act="gofleet"><span><b>${sa.over?plural(sa.over,'truck service item')+' overdue':plural(sa.soon,'truck service item')+' due soon'}</b>${sa.over&&sa.soon?' · '+sa.soon+' more soon':''}<br><span class="mute sm">Tap to open Fleet</span></span></button>`);
+  const lb=db.settings.lastBackup;
+  if((db.boxes.length||db.jobs.length)&&(!lb||diff(t,lb)>14))al.push(`<button class="alert info" data-act="settings"><span><b>${lb?'Backup is '+diff(t,lb)+' days old':'No backup yet'}</b><br><span class="mute sm">Export a copy so data is not lost with the phone</span></span></button>`);
+  if(al.length)h+=`<div class="stack" style="margin-top:12px">${al.join('')}</div>`;
+
+  h+=`<div class="datebar" style="margin-top:16px"><button class="icon-btn" data-act="day" data-v="-1" aria-label="Previous day">${svg('left')}</button>
+    <div class="day">${dayLabel(ui.date)}<small>${esc(fullDay(ui.date))}</small><input type="date" value="${ui.date}" data-act="datepick" aria-label="Pick date"></div>
+    <button class="icon-btn" data-act="day" data-v="1" aria-label="Next day">${svg('right')}</button></div>`;
+  if(ui.date!==t)h+=`<div style="margin:-4px 0 10px;text-align:center"><button class="chip" data-act="day" data-v="0">Back to today</button></div>`;
+
+  const jobs=db.jobs.filter(j=>j.date===ui.date&&j.status!=='cancelled').sort(cmpRoute);
+  if(!jobs.length){
+    h+=`<div class="card empty"><b>Nothing scheduled</b>No drops, pickups or swaps for this day.<div style="margin-top:12px"><button class="btn primary" data-act="job-new">Schedule a job</button></div></div>`;
+  }else{
+    const done=jobs.filter(j=>j.status==='done').length;
+    h+=`<div class="row sm mute" style="margin-bottom:4px"><b style="color:var(--ink)">${plural(jobs.length,'job')}</b> · ${done} done</div><div class="bar"><i style="width:${Math.round(done/jobs.length*100)}%"></i></div>`;
+    const trucks=db.trucks.filter(x=>x.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+    const groups=[];
+    const un=jobs.filter(j=>!j.truckId||!truck(j.truckId));
+    if(un.length)groups.push({title:'Unassigned',sub:'Needs a truck',jobs:un});
+    trucks.forEach(tr=>{
+      const js=jobs.filter(j=>j.truckId===tr.id);
+      if(js.length)groups.push({title:tr.name,sub:jobsDrivers(js),jobs:js});
+    });
+    const inactive=jobs.filter(j=>j.truckId&&truck(j.truckId)&&truck(j.truckId).active===false);
+    if(inactive.length)groups.push({title:'Inactive trucks',sub:'',jobs:inactive});
+    groups.forEach(g=>{
+      const openJ=g.jobs.filter(isOpen), ordered=g.title!=='Unassigned'&&openJ.length>1;
+      const route=(openJ.length&&g.title!=='Unassigned')?`<a class="btn sm" style="margin-left:auto" href="${routeUrl(truck(openJ[0].truckId),openJ)}">Full route</a>`:'';
+      h+=`<div class="grp-h"><b>${esc(g.title)}</b><span class="mute sm">${esc(g.sub)}</span>${route}</div><div class="stack">${g.jobs.map(j=>jobCard(j,false,ordered&&isOpen(j)?{i:openJ.indexOf(j),n:openJ.length}:null)).join('')}</div>`;
+    });
+    const idle=trucks.filter(tr=>!jobs.some(j=>j.truckId===tr.id));
+    if(idle.length)h+=`<p class="mute sm" style="margin-top:16px">Idle: ${idle.map(x=>esc(x.name)).join(', ')}</p>`;
+  }
+  return h;
+}
+function routeUrl(tr,js){
+  const home=(tr&&loc(tr.homeId))||defaultYard();
+  const enc=a=>encodeURIComponent(a);
+  const build=withDump=>{
+    const parts=[];
+    if(home&&home.address)parts.push(enc(home.address));
+    js.forEach(j=>{
+      parts.push(enc(j.address));
+      if(withDump&&(j.type==='pickup'||j.type==='swap')){const d=loc(j.dumpId)||defaultDump();if(d&&d.address)parts.push(enc(d.address))}
+    });
+    if(home&&home.address)parts.push(enc(home.address));
+    return parts;
+  };
+  let parts=build(true);
+  if(parts.length>10)parts=build(false);
+  return 'https://www.google.com/maps/dir/'+parts.join('/');
+}
+function jobsDrivers(js){
+  const names=[...new Set(js.map(j=>driver(j.driverId)).filter(Boolean).map(d=>d.name))];
+  return names.join(', ');
+}
+
+function boxLine(j){
+  if(j.type==='drop')return j.boxId?'Box '+esc(boxFull(box(j.boxId)||{label:'?',size:'?'})):`Box TBD${j.size?' · '+esc(j.size)+' yd':''}`;
+  if(j.type==='pickup')return j.boxId?'Pick up '+esc(boxName(j.boxId)):'Box TBD';
+  const out=j.boxId?esc(boxName(j.boxId)):'TBD', inn=j.newBoxId?esc(boxName(j.newBoxId)):'TBD';
+  return `Out ${out} → In ${inn}`;
+}
+function jobCtx(j){
+  const s=db.settings;
+  return {name:jobWho(j),business:s.business,type:({drop:'delivery',pickup:'pickup',swap:'swap'})[j.type],date:fullDay(j.date),
+    window:j.time?'around '+fmtTime(j.time):({am:'in the morning',pm:'in the afternoon',any:'during the day'})[j.window||'any'],address:j.address};
+}
+function boxCtx(b){
+  const s=db.settings,r=b.rental,ri=rental(b);
+  return {name:who(r),business:s.business,address:r.address,due:fullDay(ri.due),over:plural(Math.max(ri.over,0),'day'),fee:money(s.extraDayFee)};
+}
+function jobCard(j,showDate,order){
+  const ph=jobPhone(j), open=isOpen(j);
+  const when=j.time?fmtTime(j.time):WIN[j.window||'any'];
+  const st=j.status==='done'?'<span class="pill good">Done</span>':j.status==='enroute'?'<span class="pill warn">En route</span>':j.status==='cancelled'?'<span class="pill plain">Cancelled</span>':'';
+  const late=open&&j.date<today()?`<span class="pill bad">Missed ${esc(shortDay(j.date))}</span>`:'';
+  return `<article class="job k-${j.type} ${j.status==='done'||j.status==='cancelled'?'done':''}" data-act="job-open" data-id="${j.id}">
+    <div class="row"><span class="pill t-${j.type}">${TYPE[j.type]}</span><span class="sm" style="font-weight:700">${showDate?esc(dayLabel(j.date))+' · ':''}${esc(when)}</span><span class="spacer"></span>${late}${st}${order?`<button class="icon-btn mv" data-act="mv" data-id="${j.id}" data-v="-1" ${order.i===0?'disabled':''} aria-label="Move earlier">▲</button><button class="icon-btn mv" data-act="mv" data-id="${j.id}" data-v="1" ${order.i===order.n-1?'disabled':''} aria-label="Move later">▼</button>`:''}</div>
+    <div class="job-name">${esc(jobWho(j))}</div>
+    <div class="job-addr">${esc(j.address)}</div>
+    <div class="job-box">${boxLine(j)}</div>
+    ${open?`<div class="job-actions"><a class="btn sm" href="${mapUrl(j.address)}">Map</a>${ph?`<a class="btn sm" href="${telUrl(ph)}">Call</a><a class="btn sm" href="${smsUrl(ph,fillTpl(tpl(j.status==='enroute'?'ontheway':'confirm'),jobCtx(j)))}">${j.status==='enroute'?'On my way':'Text'}</a>`:''}
+      <button class="btn sm primary" data-act="${j.status==='enroute'?'job-done':'job-start'}" data-id="${j.id}">${j.status==='enroute'?'Complete':'Start'}</button></div>`:''}
+  </article>`;
+}
+
+function vJobs(){
+  const t=today();
+  let h=`<div class="chips"><button class="chip ${ui.jobsView==='upcoming'?'on':''}" data-act="jobsview" data-v="upcoming">Upcoming</button><button class="chip ${ui.jobsView==='past'?'on':''}" data-act="jobsview" data-v="past">Past</button><span style="width:10px;flex:none"></span>
+    ${[['all','All'],['drop','Drops'],['pickup','Pickups'],['swap','Swaps']].map(([k,l])=>`<button class="chip ${ui.jobsType===k?'on':''}" data-act="jobstype" data-v="${k}">${l}</button>`).join('')}</div>`;
+  let list=db.jobs.filter(j=>ui.jobsType==='all'||j.type===ui.jobsType);
+  if(ui.jobsView==='upcoming')list=list.filter(j=>isOpen(j)).sort(cmpJob);
+  else list=list.filter(j=>!isOpen(j)).sort((a,b)=>cmpJob(b,a)).slice(0,100);
+  if(!list.length)return h+`<div class="card empty" style="margin-top:12px"><b>${ui.jobsView==='upcoming'?'No open jobs':'No past jobs yet'}</b>${ui.jobsView==='upcoming'?'Tap Job to schedule one.':'Finished and cancelled jobs show up here.'}</div>`;
+  let last='';
+  list.forEach(j=>{
+    if(j.date!==last){
+      last=j.date;
+      h+=`<h2>${esc(dayLabel(j.date))}${diff(j.date,t)>1||diff(j.date,t)<-1?'':' · '+esc(shortDay(j.date))}${isOpen(j)&&j.date<t?' <span class="pill bad" style="text-transform:none;letter-spacing:0">Missed</span>':''}</h2>`;
+    }
+    h+=`<div style="margin-bottom:10px">${jobCard(j)}</div>`;
+  });
+  return h;
+}
+
+function vBoxes(){
+  const f=ui.boxFilter, c=counts();
+  let h=`<div class="chips">${[['all','All',db.boxes.length],['yard','Yard',c.yard],['onsite','On site',c.onsite],['transit','Transit',c.transit],['repair','Repair',c.repair]].map(([k,l,n])=>`<button class="chip ${f===k?'on':''}" data-act="boxfilter" data-v="${k}">${l} ${n}</button>`).join('')}</div>`;
+  let list=db.boxes.filter(b=>f==='all'||b.status===f);
+  if(yards().length>1){
+    const yc=db.boxes.filter(b=>b.status==='yard');
+    h+=`<div class="chips"><button class="chip ${ui.yardFilter==='all'?'on':''}" data-act="yardfilter" data-v="all">All yards</button>${yards().map(y=>`<button class="chip ${ui.yardFilter===y.id?'on':''}" data-act="yardfilter" data-v="${y.id}">${esc(y.name)} ${yc.filter(b=>boxYard(b)===y.id).length}</button>`).join('')}<button class="chip" data-act="move-new">⇄ Move boxes</button></div>`;
+    if(ui.yardFilter!=='all')list=list.filter(b=>b.status==='yard'&&boxYard(b)===ui.yardFilter);
+  }
+  const rank={onsite:0,transit:1,yard:2,repair:3};
+  list.sort((a,b)=>{
+    if(a.status==='onsite'&&b.status==='onsite')return (rental(b)?rental(b).over:0)-(rental(a)?rental(a).over:0);
+    return rank[a.status]-rank[b.status]||a.label.localeCompare(b.label,undefined,{numeric:true});
+  });
+  if(!list.length)return h+`<div class="card empty" style="margin-top:12px"><b>${db.boxes.length?'None in this status':'No dumpsters yet'}</b>${db.boxes.length?'':'Add them all at once by size and count.<div style="margin-top:12px"><button class="btn primary" data-act="wiz">Start setup</button></div>'}</div>`;
+  h+=`<div class="stack" style="margin-top:8px">`+list.map(b=>{
+    const r=rental(b);
+    const open=db.jobs.filter(j=>isOpen(j)&&(j.boxId===b.id||j.newBoxId===b.id)).sort(cmpJob)[0];
+    return `<div class="card box" data-act="box-edit" data-id="${b.id}">
+      <div class="lbl">${esc(b.label)}</div>
+      <div class="meta"><div class="row"><span class="pill s-${b.status}">${({yard:'In yard',onsite:'On site',transit:'In transit',repair:'Repair'})[b.status]}</span><span class="sm mute">${b.size} yd${b.status==='yard'&&yards().length>1?' · '+esc(yardName(boxYard(b))):''}</span></div>
+      ${r?`<div style="margin-top:4px;font-weight:700">${esc(who(b.rental))}</div><div class="sm mute">${esc(b.rental.address)}</div><div class="row" style="margin-top:4px"><span class="pill ${r.cls}">${esc(r.text)}</span><span class="sm mute">since ${esc(shortDay(b.rental.since))}</span></div>`:''}
+      ${b.note?`<div class="sm mute" style="margin-top:4px">${esc(b.note)}</div>`:''}
+      ${open?`<div class="sm" style="margin-top:4px">Booked: ${esc(TYPE[open.type])} ${esc(dayLabel(open.date))}</div>`:''}
+      </div>
+      <div class="stack" style="gap:6px">${b.status==='onsite'&&!db.jobs.some(j=>isOpen(j)&&j.boxId===b.id)?`<button class="btn sm" data-act="box-pickup" data-id="${b.id}">Pick up</button>`:''}${r&&b.rental&&(cust(b.rental.customerId)||{}).phone?`<a class="btn sm" href="${smsUrl(cust(b.rental.customerId).phone,fillTpl(tpl(r.over>0?'overdue':'remind'),boxCtx(b)))}">${r.over>0?'Overdue text':'Remind'}</a>`:''}</div>
+    </div>`}).join('')+`</div>`;
+  return h;
+}
+
+function vFleet(){
+  let h=`<h2 style="margin-top:4px">Trucks <button class="btn sm" style="margin-left:auto" data-act="truck-new">Add truck</button></h2>`;
+  if(!db.trucks.length)h+=`<div class="card empty"><b>No trucks</b>Add each roll-off truck.</div>`;
+  else h+=`<div class="stack">`+db.trucks.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(t=>{
+    const d=driver(t.driverId), n=db.jobs.filter(j=>j.truckId===t.id&&j.date===today()&&j.status!=='cancelled').length;
+    return `<div class="card row" data-act="truck-edit" data-id="${t.id}" style="cursor:pointer"><div class="spacer"><b>${esc(t.name)}</b>${t.active===false?' <span class="pill plain">Inactive</span>':''}<div class="sm mute">${esc([t.plate,t.homeId&&loc(t.homeId)?'Home: '+loc(t.homeId).name:'',d?'Usual: '+d.name:'',t.note].filter(Boolean).join(' · '))}</div></div><span class="stack" style="gap:4px;align-items:flex-end"><span class="pill plain">${plural(n,'job')} today</span>${(()=>{const w=(t.services||[]).map(svcStatus).filter(x=>x.d<=14).sort((a,b)=>a.d-b.d)[0];return w?`<span class="pill ${w.cls}">Service: ${esc(w.text)}</span>`:''})()}</span></div>`}).join('')+`</div>`;
+  h+=`<h2 style="margin-top:24px">Locations <button class="btn sm" style="margin-left:auto" data-act="loc-new" data-v="yard">Add yard</button><button class="btn sm" data-act="loc-new" data-v="dump">Add dump</button></h2>`;
+  if(!db.locations.length)h+=`<div class="card empty"><b>No locations</b>Add your yard or shop, and the dump sites you use.</div>`;
+  else h+=`<div class="stack">`+db.locations.slice().sort((a,b)=>(a.kind===b.kind?0:a.kind==='yard'?-1:1)||a.name.localeCompare(b.name)).map(l=>{
+    const n=l.kind==='yard'?db.boxes.filter(b=>b.status==='yard'&&boxYard(b)===l.id).length:0;
+    return `<div class="card row" data-act="loc-edit" data-id="${l.id}" style="cursor:pointer"><div class="spacer"><span class="pill ${l.kind==='yard'?'s-yard':'s-repair'}">${l.kind==='yard'?'Yard':'Dump'}</span> <b>${esc(l.name)}</b>${l.active===false?' <span class="pill plain">Inactive</span>':''}${l.id===db.settings.defaultDumpId?' <span class="pill plain">Default</span>':''}<div class="sm mute">${esc([l.address,l.kind==='dump'&&l.feePerTon?money(l.feePerTon)+'/ton':''].filter(Boolean).join(' · '))}</div></div>${l.kind==='yard'?`<span class="pill plain">${plural(n,'box')}</span>`:''}</div>`}).join('')+`</div>`;
+  h+=`<h2 style="margin-top:24px">Drivers <button class="btn sm" style="margin-left:auto" data-act="driver-new">Add driver</button></h2>`;
+  if(!db.drivers.length)h+=`<div class="card empty"><b>No drivers</b>Add the people who run the trucks.</div>`;
+  else h+=`<div class="stack">`+db.drivers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(d=>`<div class="card row" data-act="driver-edit" data-id="${d.id}" style="cursor:pointer"><div class="spacer"><b>${esc(d.name)}</b>${d.active===false?' <span class="pill plain">Inactive</span>':''}<div class="sm mute">${esc(d.phone||'')}</div></div>${d.phone?`<a class="btn sm" href="${telUrl(d.phone)}">Call</a>`:''}</div>`).join('')+`</div>`;
+  return h;
+}
+
+function vPeople(){
+  const q=ui.q.trim().toLowerCase();
+  let list=db.customers.filter(c=>!q||[c.name,c.phone,c.address].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  let h=`<input class="search" id="q" type="search" placeholder="Search name, phone or address" value="${esc(ui.q)}">`;
+  if(!list.length)return h+`<div class="card empty"><b>${db.customers.length?'No matches':'No customers yet'}</b>${db.customers.length?'':'Customers are added when you schedule a job, or here.'}</div>`;
+  return h+`<div class="stack">`+list.map(c=>{
+    const n=db.boxes.filter(b=>b.status==='onsite'&&b.rental&&b.rental.customerId===c.id).length;
+    return `<div class="card" data-act="cust-edit" data-id="${c.id}" style="cursor:pointer"><div class="row"><b class="spacer">${esc(c.name)}</b>${n?`<span class="pill t-drop">${plural(n,'box')} out</span>`:''}${(()=>{const bal=db.invoices.filter(i=>i.customerId===c.id&&i.status!=='paid').reduce((t,i)=>t+invTotals(i).total,0);return bal?`<span class="pill bad">${money(bal)} due</span>`:''})()}</div>
+      <div class="sm mute">${esc(c.address||'')}</div><div class="row" style="margin-top:8px">${c.phone?`<a class="btn sm" href="${telUrl(c.phone)}">${esc(c.phone)}</a>`:''}<span class="spacer"></span><button class="btn sm" data-act="cust-job" data-id="${c.id}">Schedule</button></div></div>`}).join('')+`</div>`;
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html){
+  const s=$('#sheet');s.innerHTML=`<div class="back" data-act="sheet-close"></div><div class="pane" role="dialog" aria-modal="true">${html}</div>`;
+  s.classList.add('open');document.documentElement.classList.add('locked');
+}
+function closeSheet(){$('#sheet').classList.remove('open');$('#sheet').innerHTML='';document.documentElement.classList.remove('locked');ui.sheet=null;ui.draft=null}
+function rerenderSheet(){
+  if(ui.sheet==='move'){const p0=$('#sheet .pane');const st0=p0?p0.scrollTop:0;moveSheet();const q=$('#sheet .pane');if(q)q.scrollTop=st0;return}
+  if(ui.sheet==='out'){const p0=$('#sheet .pane');const st0=p0?p0.scrollTop:0;outForm();const q=$('#sheet .pane');if(q)q.scrollTop=st0;return}
+  const p=$('#sheet .pane');const st=p?p.scrollTop:0;
+  if(ui.sheet==='jobform')jobForm();
+  if(ui.sheet==='invoice')invoiceForm();
+  if(ui.sheet==='wiz')wizForm();
+  const np=$('#sheet .pane');if(np)np.scrollTop=st;
+}
+const opts=(items,sel,ph)=>(ph!=null?`<option value="">${esc(ph)}</option>`:'')+items.map(([v,l])=>`<option value="${esc(v)}"${String(v)===String(sel)?' selected':''}>${esc(l)}</option>`).join('');
+const head=(t)=>`<h3>${esc(t)}<button type="button" class="icon-btn x" data-act="sheet-close" aria-label="Close">✕</button></h3>`;
+
+function newJobDraft(over){
+  return Object.assign({id:'',type:'drop',date:ui.tab==='today'?ui.date:today(),window:'any',time:'',dumpId:'',customerId:'',newName:'',newPhone:'',address:'',boxId:'',newBoxId:'',size:'20',truckId:'',driverId:'',rentalDays:db.settings.rentalDays,note:''},over||{});
+}
+const optsRow=(name,items,sel)=>`<div class="opts">${items.map(([v,l])=>`<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"${String(v)===String(sel)?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
+const segRow=(name,items,sel)=>`<div class="seg">${items.map(([v,l])=>`<label><input type="radio" name="${name}" value="${esc(v)}"${String(v)===String(sel)?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
+const stepper=(name,val,min,max,id)=>`<div class="stepper"><button type="button" data-act="step" data-name="${name}" data-v="-1" aria-label="Fewer">−</button><input id="${id}" name="${name}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${esc(val)}"><button type="button" data-act="step" data-name="${name}" data-v="1" aria-label="More">+</button></div>`;
+function pickText(kind,id){
+  if(kind==='cust')return id&&cust(id)?cust(id).name:'+ New customer';
+  const b=id&&box(id);return b?boxFull(b)+(b.status==='onsite'&&b.rental?' · '+who(b.rental):''):'';
+}
+function pickField(name,kind,label,id,ph){
+  const txt=pickText(kind,id);
+  return `<div class="f"><span class="l">${esc(label)}</span><input type="hidden" name="${name}" value="${esc(id||'')}"><button type="button" class="pickbtn${txt?'':' ph'}" data-act="pick" data-name="${name}" data-kind="${kind}"><span>${esc(txt||ph)}</span><i>›</i></button></div>`;
+}
+function pickItems(kind){
+  const d=ui.draft||{};
+  if(kind==='cust'){
+    const rec=recentCust().map(c=>c.id);
+    const list=db.customers.slice().sort((a,b)=>{const ra=rec.indexOf(a.id),rb=rec.indexOf(b.id);if(ra>=0||rb>=0)return (ra<0?99:ra)-(rb<0?99:rb);return a.name.localeCompare(b.name)});
+    return [{v:'',label:'+ New customer',sub:'Type a name and phone'}].concat(list.map(c=>({v:c.id,label:c.name,sub:[c.address,c.phone].filter(Boolean).join(' · ')})));
+  }
+  const num=(a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true});
+  if(kind==='yard'){
+    const cur=d.type==='swap'?d.newBoxId:d.boxId;
+    const bx=db.boxes.filter(b=>b.status==='yard'||b.id===cur).map(b=>({v:b.id,label:boxFull(b),sub:b.status==='yard'?(b.note||'In yard'):b.status,size:b.size})).sort(num);
+    if(d.type==='drop'&&d.size)bx.sort((a,b)=>(String(b.size)===String(d.size))-(String(a.size)===String(d.size)));
+    return [{v:'',label:'Assign later',sub:''}].concat(bx);
+  }
+  const bx=db.boxes.filter(b=>b.status==='onsite'||b.id===d.boxId).map(b=>{const r=rental(b);return {v:b.id,label:boxFull(b),sub:b.rental?who(b.rental)+' · '+b.rental.address:b.status,tag:r?`<span class="pill ${r.cls}">${esc(r.text)}</span>`:''}}).sort(num);
+  return [{v:'',label:'Choose later',sub:''}].concat(bx);
+}
+function openPicker(name,kind){
+  ui.pick={name,kind};
+  const titles={cust:'Choose customer',yard:'Choose dumpster from yard',onsite:'Choose dumpster on site'};
+  const n=pickItems(kind).length;
+  $('#picker').innerHTML=`<div class="back" data-act="pick-close"></div><div class="pane" role="dialog" aria-modal="true"><h3>${titles[kind]}<button type="button" class="icon-btn x" data-act="pick-close" aria-label="Close">✕</button></h3>${n>7?'<input class="search" id="pq" type="search" placeholder="Search" autocomplete="off">':''}<div class="plist" id="plist"></div></div>`;
+  $('#picker').classList.add('open');
+  fillPicker('');
+}
+function fillPicker(q){
+  const {name,kind}=ui.pick, d=ui.draft||{};
+  const cur=d[name]||'';
+  const items=pickItems(kind).filter(it=>!q||(it.label+' '+(it.sub||'')).toLowerCase().includes(q.toLowerCase()));
+  $('#plist').innerHTML=items.length?items.map(it=>`<button type="button" class="prow${it.v===cur?' on':''}" data-act="pick-set" data-v="${esc(it.v)}"><span><b>${esc(it.label)}</b>${it.sub?`<small>${esc(it.sub)}</small>`:''}</span>${it.tag||''}${it.v===cur?'<span class="ck" style="flex:none">✓</span>':''}</button>`).join(''):'<p class="mute" style="text-align:center">No matches</p>';
+}
+function closePicker(){$('#picker').classList.remove('open');$('#picker').innerHTML='';ui.pick=null}
+
+function jobForm(){
+  const d=ui.draft; ui.sheet='jobform';
+  const editing=!!d.id;
+  const t0=today();
+  const dateChips=[0,1,2].map(n=>{const x=addDays(t0,n);return `<button type="button" class="chip${d.date===x?' on':''}" data-act="setdate" data-v="${x}">${n===0?'Today':n===1?'Tomorrow':parse(x).toLocaleDateString('en-US',{weekday:'short'})}</button>`}).join('');
+  const trucks=db.trucks.filter(t=>t.active!==false||t.id===d.truckId).map(t=>[t.id,t.name]);
+  const drivers=db.drivers.filter(x=>x.active!==false||x.id===d.driverId).map(x=>[x.id,x.name]);
+  let boxes='';
+  if(d.type==='drop')boxes=pickField('boxId','yard','Dumpster',d.boxId,'Assign later')+`<div class="f"><span class="l">Size needed</span>${optsRow('size',[['','Any']].concat(SIZES.map(z=>[z,z+' yd'])),d.size)}</div>`;
+  else if(d.type==='pickup')boxes=pickField('boxId','onsite','Dumpster to pick up',d.boxId,'Choose a dumpster on site');
+  else boxes=pickField('boxId','onsite','Pick up (on site)',d.boxId,'Choose a dumpster on site')+pickField('newBoxId','yard','Drop off (from yard)',d.newBoxId,'Assign later');
+  const rentalField=d.type!=='pickup'?`<div class="f"><label for="j-days">Rental days</label>${stepper('rentalDays',d.rentalDays,1,365,'j-days')}</div>`:'';
+  openSheet(`${head(editing?'Edit job':'New job')}
+  <form data-form="job" autocomplete="off">
+    <div class="f"><span class="l">Type</span>${segRow('type',Object.entries(TYPE),d.type)}</div>
+    <div class="f"><label for="j-date">Date</label><div class="chips" style="padding-bottom:6px">${dateChips}</div><input id="j-date" name="date" type="date" value="${esc(d.date)}" required></div>
+    <div class="f"><span class="l">Window</span>${segRow('window',Object.entries(WIN),d.window)}</div>
+    <div class="f"><label for="j-time">Exact time (optional)</label><input id="j-time" name="time" type="time" value="${esc(d.time)}"></div>
+    ${recentCust().length&&!d.id?`<div class="f"><span class="l">Recent customers</span><div class="chips">${recentCust().map(c=>`<button type="button" class="chip${d.customerId===c.id?' on':''}" data-act="pick-cust" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>`:''}
+    ${pickField('customerId','cust','Customer',d.customerId,'+ New customer')}
+    ${d.customerId?'':`<div class="f2"><div class="f"><label for="j-nn">Name</label><input id="j-nn" name="newName" value="${esc(d.newName)}" placeholder="Customer name"></div><div class="f"><label for="j-np">Phone</label><input id="j-np" name="newPhone" type="tel" inputmode="tel" value="${esc(d.newPhone)}"></div></div>`}
+    <div class="f"><label for="j-addr">Job address</label><input id="j-addr" name="address" value="${esc(d.address)}" placeholder="Street, city" required></div>
+    ${boxes}
+    <div class="f"><span class="l">Truck</span>${trucks.length?optsRow('truckId',[['','Unassigned']].concat(trucks),d.truckId):'<p class="hint">Add trucks in the Fleet tab.</p>'}</div>
+    ${drivers.length?`<div class="f"><span class="l">Driver</span>${optsRow('driverId',[['','Unassigned']].concat(drivers),d.driverId)}</div>`:''}
+    ${d.type!=='drop'&&dumps().length>1?`<div class="f"><span class="l">Dump site</span>${optsRow('dumpId',[['','Default']].concat(dumps().map(x=>[x.id,x.name])),d.dumpId||'')}</div>`:''}
+    ${rentalField}
+    <div class="f"><label for="j-note">Notes</label><textarea id="j-note" name="note" placeholder="Gate code, placement, permit...">${esc(d.note)}</textarea></div>
+    <div class="actions"><button type="submit" class="btn primary">${editing?'Save job':'Schedule job'}</button></div>
+  </form>`);
+}
+
+function recentCust(){
+  const seen=[],out=[];
+  db.jobs.slice().sort((a,b)=>(b.created||0)-(a.created||0)).forEach(j=>{if(j.customerId&&!seen.includes(j.customerId)&&cust(j.customerId)){seen.push(j.customerId);out.push(cust(j.customerId))}});
+  return out.slice(0,5);
+}
+function openJobNew(over){ui.draft=newJobDraft(over);jobForm()}
+
+function jobDetail(id){
+  const j=job(id);if(!j)return;
+  ui.sheet='jobdetail';
+  const c=cust(j.customerId), tr=truck(j.truckId), dr=driver(j.driverId), ph=jobPhone(j);
+  const when=(j.time?fmtTime(j.time)+' · ':'')+WIN[j.window||'any'];
+  let boxRows='';
+  if(j.type==='swap')boxRows=`<dt>Pick up</dt><dd>${j.boxId?esc(boxFull(box(j.boxId)||{label:'?',size:'?'})):'TBD'}</dd><dt>Drop off</dt><dd>${j.newBoxId?esc(boxFull(box(j.newBoxId)||{label:'?',size:'?'})):'TBD'}</dd>`;
+  else boxRows=`<dt>Dumpster</dt><dd>${j.boxId?esc(boxFull(box(j.boxId)||{label:'?',size:'?'})):'TBD'+(j.size?' · '+esc(j.size)+' yd':'')}</dd>`;
+  const txt=(isOpen(j)&&ph)?`<div class="row" style="margin:0 0 12px;flex-wrap:wrap"><a class="btn sm" href="${telUrl(ph)}">Call</a><a class="btn sm" href="${smsUrl(ph,fillTpl(tpl('confirm'),jobCtx(j)))}">Text: confirm</a><a class="btn sm" href="${smsUrl(ph,fillTpl(tpl('ontheway'),jobCtx(j)))}">Text: on my way</a></div>`:'';
+  const st={scheduled:'Scheduled',enroute:'En route',done:'Done',cancelled:'Cancelled'}[j.status];
+  let acts='';
+  if(j.status==='scheduled')acts=`<button class="btn primary" data-act="job-start" data-id="${j.id}">Start</button><button class="btn primary" data-act="job-done" data-id="${j.id}">Complete</button>`;
+  else if(j.status==='enroute')acts=`<button class="btn primary" data-act="job-done" data-id="${j.id}">Complete</button>`;
+  if(j.status==='done'&&j.type!=='drop')acts+=`<button class="btn" data-act="dump-log" data-id="${j.id}">${j.dump?'Edit dump ticket':'Log dump ticket'}</button>`;
+  if(j.status==='done')acts+=(j.invoiceId&&inv(j.invoiceId))?`<button class="btn primary" data-act="inv-open" data-id="${j.invoiceId}">View invoice</button>`:`<button class="btn primary" data-act="inv-from-job" data-id="${j.id}">Create invoice</button>`;
+  if(isOpen(j))acts+=`<button class="btn" data-act="job-edit" data-id="${j.id}">Edit</button>`;
+  if(j.status==='enroute'||j.status==='done'||j.status==='cancelled')acts+=`<button class="btn" data-act="job-reopen" data-id="${j.id}">${j.status==='cancelled'?'Restore':'Undo'}</button>`;
+  if(isOpen(j))acts+=`<button class="btn danger" data-act="job-cancel" data-id="${j.id}">Cancel job</button>`;
+  acts+=`<button class="btn danger" data-act="job-delete" data-id="${j.id}">Delete</button>`;
+  openSheet(`${head(TYPE[j.type])}
+  <div class="row" style="margin:-4px 0 4px"><span class="pill t-${j.type}">${TYPE[j.type]}</span><span class="pill ${j.status==='done'?'good':j.status==='enroute'?'warn':'plain'}">${st}</span></div>
+  <dl class="kv"><dt>Customer</dt><dd><b>${esc(jobWho(j))}</b>${ph?`<br><a href="${telUrl(ph)}">${esc(ph)}</a>`:''}</dd>
+  <dt>Address</dt><dd><a href="${mapUrl(j.address)}">${esc(j.address)}</a></dd>
+  <dt>When</dt><dd>${esc(fullDay(j.date))}<br>${esc(when)}</dd>
+  ${boxRows}
+  <dt>Truck</dt><dd>${tr?esc(tr.name):'Unassigned'}${dr?' · '+esc(dr.name):''}</dd>
+  ${j.type!=='pickup'?`<dt>Rental</dt><dd>${plural(j.rentalDays||db.settings.rentalDays,'day')}</dd>`:''}
+  ${j.dump?`<dt>Dump</dt><dd>${esc(j.dump.siteName||'')} · ${esc(j.dump.tons)} tons${j.dump.ticket?' · #'+esc(j.dump.ticket):''}<br><span class="mute sm">Cost ${money(j.dump.fee)}</span></dd>`:''}
+  ${j.note?`<dt>Notes</dt><dd>${esc(j.note)}</dd>`:''}</dl>
+  ${txt}<div class="actions">${acts}</div>`);
+}
+
+function simpleSheet(title,form,extra){openSheet(`${head(title)}<form data-form="${form.name}" autocomplete="off">${form.html}${extra||''}</form>`)}
+
+function boxSheet(id,over){
+  const b=id?box(id):Object.assign({label:'',size:20,status:'yard',note:''},over||{});
+  ui.sheet='box';
+  const stOpts=[['yard','In yard'],['transit','In transit'],['repair','Needs repair']];
+  if(b.status==='onsite')stOpts.unshift(['onsite','On site (with customer)']);
+  const r=rental(b);
+  simpleSheet(id?'Edit dumpster':'New dumpster',{name:'box',html:`<input type="hidden" name="id" value="${esc(id||'')}">
+    <div class="f"><label for="b-l">Number</label><input id="b-l" name="label" value="${esc(b.label)}" placeholder="e.g. 20-04" required></div>
+    <div class="f"><span class="l">Size</span>${optsRow('size',SIZES.map(z=>[z,z+' yd']),b.size)}</div>
+    <div class="f"><span class="l">Status</span>${optsRow('status',stOpts,b.status)}</div>
+    ${yards().length>1?`<div class="f"><span class="l">Stored at</span>${optsRow('yardId',yards().map(y=>[y.id,y.name]),b.yardId&&loc(b.yardId)?b.yardId:boxYard(b))}</div>`:''}
+    ${r?`<p class="sm mute" style="margin-top:-4px">At ${esc(b.rental.address)} with ${esc(who(b.rental))} since ${esc(shortDay(b.rental.since))}. ${esc(r.text)}. Switching status to yard or repair clears the rental.</p>`:''}
+    <div class="f"><label for="b-n">Notes</label><textarea id="b-n" name="note" placeholder="Condition, door type, hooks...">${esc(b.note||'')}</textarea></div>
+    <div class="actions"><button class="btn primary" type="submit">Save</button></div>`},
+    id?`<div class="actions" style="margin-top:10px">${b.status==='yard'?`<button type="button" class="btn" data-act="box-out" data-id="${id}">Out with a customer</button>`:''}${b.status==='onsite'&&!db.jobs.some(j=>isOpen(j)&&j.boxId===b.id)?`<button type="button" class="btn" data-act="box-pickup" data-id="${id}">Schedule pickup</button>`:''}<button type="button" class="btn danger" data-act="box-delete" data-id="${id}">Delete</button></div>`:'');
+}
+function custSheet(id){
+  const c=id?cust(id):{name:'',phone:'',address:'',note:''};
+  ui.sheet='cust';
+  const hist=id?db.jobs.filter(j=>j.customerId===id).sort((a,b)=>cmpJob(b,a)).slice(0,5):[];
+  simpleSheet(id?'Edit customer':'New customer',{name:'cust',html:`<input type="hidden" name="id" value="${esc(id||'')}">
+    <div class="f"><label for="c-n">Name</label><input id="c-n" name="name" value="${esc(c.name)}" required></div>
+    <div class="f"><label for="c-p">Phone</label><input id="c-p" name="phone" type="tel" inputmode="tel" value="${esc(c.phone)}"></div>
+    <div class="f"><label for="c-a">Usual address</label><input id="c-a" name="address" value="${esc(c.address)}"></div>
+    <div class="f"><label for="c-no">Notes</label><textarea id="c-no" name="note">${esc(c.note||'')}</textarea></div>
+    <div class="actions"><button class="btn primary" type="submit">Save</button></div>`},
+    id?`${hist.length?`<h2>Recent jobs</h2><div class="stack">${hist.map(j=>`<div class="card sm" data-act="job-open" data-id="${j.id}" style="cursor:pointer"><b>${TYPE[j.type]}</b> · ${esc(dayLabel(j.date))} · ${esc(j.status)}</div>`).join('')}</div>`:''}<div class="actions" style="margin-top:14px"><button type="button" class="btn" data-act="cust-job" data-id="${id}">Schedule job</button><button type="button" class="btn danger" data-act="cust-delete" data-id="${id}">Delete</button></div>`:'');
+}
+function truckSheet(id){
+  const t=id?truck(id):{name:'',plate:'',note:'',driverId:'',active:true};
+  ui.sheet='truck';
+  simpleSheet(id?'Edit truck':'New truck',{name:'truck',html:`<input type="hidden" name="id" value="${esc(id||'')}">
+    <div class="f"><label for="t-n">Name</label><input id="t-n" name="name" value="${esc(t.name)}" placeholder="Truck 1" required></div>
+    <div class="f"><label for="t-p">Plate</label><input id="t-p" name="plate" value="${esc(t.plate||'')}"></div>
+    ${yards().length>1?`<div class="f"><span class="l">Home yard</span>${optsRow('homeId',[['','Default']].concat(yards().map(y=>[y.id,y.name])),t.homeId||'')}</div>`:''}
+    <div class="f"><span class="l">Usual driver</span>${optsRow('driverId',[['','None']].concat(db.drivers.map(d=>[d.id,d.name])),t.driverId||'')}</div>
+    <div class="f"><label for="t-no">Notes</label><textarea id="t-no" name="note" placeholder="Hoist type, capacity, service due...">${esc(t.note||'')}</textarea></div>
+    <label class="chk"><input type="checkbox" name="active"${t.active!==false?' checked':''}> Active (shows up when scheduling)</label>
+    <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+    <h2>Service reminders</h2><div id="upkeep">${upkeepHtml(id?truck(id):null)}</div>`},
+    id?`<div class="actions" style="margin-top:10px"><button type="button" class="btn danger" data-act="truck-delete" data-id="${id}">Delete</button></div>`:'');
+}
+function driverSheet(id){
+  const d=id?driver(id):{name:'',phone:'',active:true};
+  ui.sheet='driver';
+  simpleSheet(id?'Edit driver':'New driver',{name:'driver',html:`<input type="hidden" name="id" value="${esc(id||'')}">
+    <div class="f"><label for="d-n">Name</label><input id="d-n" name="name" value="${esc(d.name)}" required></div>
+    <div class="f"><label for="d-p">Phone</label><input id="d-p" name="phone" type="tel" inputmode="tel" value="${esc(d.phone||'')}"></div>
+    <label class="chk"><input type="checkbox" name="active"${d.active!==false?' checked':''}> Active</label>
+    <div class="actions"><button class="btn primary" type="submit">Save</button></div>`},
+    id?`<div class="actions" style="margin-top:10px"><button type="button" class="btn danger" data-act="driver-delete" data-id="${id}">Delete</button></div>`:'');
+}
+function settingsSheet(){
+  ui.sheet='settings';
+  const lb=db.settings.lastBackup;
+  simpleSheet('Settings',{name:'settings',html:`
+    <div class="f"><label for="s-b">Business name</label><input id="s-b" name="business" value="${esc(db.settings.business)}"></div>
+    <div class="f2"><div class="f"><label for="s-ph">Business phone</label><input id="s-ph" name="phone" type="tel" value="${esc(db.settings.phone)}"></div>
+    <div class="f"><label for="s-ad">Business address</label><input id="s-ad" name="address" value="${esc(db.settings.address)}"></div></div>
+    <div class="f"><label for="s-d">Default rental days (included in price)</label><input id="s-d" name="rentalDays" type="number" inputmode="numeric" min="1" max="365" value="${esc(db.settings.rentalDays)}"></div>
+    <h2>Rates</h2><p class="sm mute" style="margin-top:0">Base price per size for the included days. These are placeholders, set your own.</p>
+    <div class="f2" style="grid-template-columns:repeat(3,1fr)">${SIZES.map(z=>`<div class="f"><label for="s-p${z}">${z} yd</label><input id="s-p${z}" name="price${z}" type="number" inputmode="decimal" min="0" step="1" value="${esc(db.settings.prices[z]||0)}"></div>`).join('')}</div>
+    <div class="f2"><div class="f"><label for="s-x">Extra day fee</label><input id="s-x" name="extraDayFee" type="number" inputmode="decimal" min="0" step="1" value="${esc(db.settings.extraDayFee)}"></div>
+    <div class="f"><label for="s-t">Sales tax %</label><input id="s-t" name="taxRate" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(db.settings.taxRate)}"></div></div>
+    <div class="f"><label for="s-due">Invoice due after (days)</label><input id="s-due" name="dueDays" type="number" inputmode="numeric" min="0" max="120" value="${esc(db.settings.dueDays)}"></div>
+    <h2>Text messages</h2><p class="sm mute" style="margin-top:0">One-tap texts open in Messages for you to send. Placeholders: {name} {business} {type} {date} {window} {address} {due} {over} {fee} {num} {total}</p>
+    ${[['confirm','Confirm a job'],['ontheway','On my way'],['remind','Pickup reminder'],['overdue','Overdue'],['pay','Payment reminder']].map(([k,l])=>`<div class="f"><label for="tp-${k}">${l}</label><textarea id="tp-${k}" name="tpl_${k}">${esc(tpl(k))}</textarea></div>`).join('')}
+    <div class="actions"><button class="btn primary" type="submit">Save settings</button></div>`},
+    `<h2>Assets</h2><div class="actions"><button type="button" class="btn" data-act="wiz">Bulk add dumpsters, trucks, drivers</button></div>
+    <h2>Backup</h2>
+    <p class="sm mute" style="margin-top:0">Data lives only on this phone. ${lb?'Last backup: '+esc(shortDay(lb))+'.':'No backup yet.'} Export after big changes and save the file to iCloud Drive or email it to yourself.</p>
+    <div class="actions"><button type="button" class="btn" data-act="export">Export backup</button><button type="button" class="btn" data-act="import">Import backup</button></div>
+    <h2>Data</h2>
+    <div class="actions"><button type="button" class="btn" data-act="sample">Load sample data</button><button type="button" class="btn danger" data-act="erase">Erase everything</button></div>`);
+}
+
+function vMoney(){
+  const seg=`<div class="seg" style="margin-bottom:12px">${[['invoices','Invoices'],['reports','Reports']].map(([k,l])=>`<label><input type="radio" name="mv" value="${k}"${ui.moneyView===k?' checked':''} data-act="moneyview" data-v="${k}"><span>${l}</span></label>`).join('')}</div>`;
+  return seg+(ui.moneyView==='reports'?vReports():vInvoices());
+}
+function vInvoices(){
+  const t=today();
+  const un=db.invoices.filter(i=>i.status!=='paid');
+  const ag={cur:0,a30:0,a60:0,a90:0};
+  let overdue=0,unpaid=0;
+  un.forEach(i=>{const a=diff(t,invDue(i)),tot=invTotals(i).total;unpaid+=tot;if(a>0)overdue+=tot;
+    if(a<=0)ag.cur+=tot;else if(a<=30)ag.a30+=tot;else if(a<=60)ag.a60+=tot;else ag.a90+=tot});
+  const mo=t.slice(0,7);
+  const paidMo=db.invoices.filter(i=>i.status==='paid'&&(i.paidDate||'').startsWith(mo)).reduce((s,i)=>s+invTotals(i).total,0);
+  let h=`<div class="tiles"><div class="tile"><span>Unpaid</span><b>${money(unpaid)}</b></div><div class="tile"><span>Overdue</span><b style="color:${overdue?'var(--bad)':'inherit'}">${money(overdue)}</b></div><div class="tile"><span>Paid ${esc(parse(t).toLocaleDateString('en-US',{month:'short'}))}</span><b style="color:var(--good)">${money(paidMo)}</b></div></div>
+  <div class="aging"><div><b>${money(ag.cur)}</b><span>Current</span></div><div><b>${money(ag.a30)}</b><span>1-30</span></div><div><b>${money(ag.a60)}</b><span>31-60</span></div><div><b style="color:${ag.a90?'var(--bad)':'inherit'}">${money(ag.a90)}</b><span>60+</span></div></div>
+  <div class="chips" style="margin-top:14px">${[['unpaid','Unpaid'],['paid','Paid'],['all','All']].map(([k,l])=>`<button class="chip ${ui.invFilter===k?'on':''}" data-act="invfilter" data-v="${k}">${l}</button>`).join('')}</div>`;
+  const list=db.invoices.filter(i=>ui.invFilter==='all'||(ui.invFilter==='paid')===(i.status==='paid')).sort((a,b)=>b.number-a.number);
+  if(!list.length)return h+`<div class="card empty" style="margin-top:8px"><b>${db.invoices.length?'Nothing here':'No invoices yet'}</b>${db.invoices.length?'':'Complete a job, open it and tap Create invoice. Set your rates in Settings first.'}</div>`;
+  return h+`<div class="stack" style="margin-top:6px">`+list.map(i=>{
+    const a=diff(t,invDue(i)), tot=invTotals(i).total;
+    const pill=i.status==='paid'?`<span class="pill good">Paid ${esc(shortDay(i.paidDate||i.date))}</span>`:a>0?`<span class="pill bad">${a}d overdue</span>`:a===0?`<span class="pill warn">Due today</span>`:`<span class="pill plain">Due ${esc(shortDay(invDue(i)))}</span>`;
+    return `<div class="card" data-act="inv-open" data-id="${i.id}" style="cursor:pointer"><div class="row"><b>#${i.number}</b><span class="spacer"></span><b style="font-size:18px;font-variant-numeric:tabular-nums">${money(tot)}</b></div>
+      <div style="font-weight:700;margin-top:2px">${esc(i.who)}</div><div class="row sm mute" style="margin-top:2px"><span>${esc(shortDay(i.date))}</span><span class="spacer"></span>${pill}</div></div>`}).join('')+`</div>`;
+}
+
+function invoiceFromJob(j){
+  const s=db.settings, lines=[];
+  if(j.type==='drop'||j.type==='swap'){
+    const b=box(j.type==='drop'?j.boxId:j.newBoxId), size=b?b.size:(Number(j.size)||0);
+    if(size)lines.push({desc:size+' yd dumpster rental ('+(j.rentalDays||s.rentalDays)+' days)',qty:1,rate:s.prices[size]||0});
+  }
+  if(j.type==='pickup'||j.type==='swap'){
+    const sn=(j.snap||[]).find(x=>x.id===j.boxId);
+    if(sn&&sn.rental){
+      const extra=diff(j.doneDate||today(),sn.rental.since)-sn.rental.days;
+      if(extra>0&&s.extraDayFee)lines.push({desc:'Extra rental days ('+extra+' over '+sn.rental.days+'-day term)',qty:extra,rate:s.extraDayFee});
+    }
+  }
+  if(j.dump&&Number(j.dump.tons)>0)lines.push({desc:'Disposal ('+j.dump.tons+' tons'+(j.dump.siteName?', '+j.dump.siteName:'')+')',qty:Number(j.dump.tons),rate:Number(j.dump.rate)||0});
+  if(!lines.length)lines.push({desc:'Dumpster service',qty:1,rate:0});
+  return lines;
+}
+function invoiceSheet(id,fromJobId){
+  let d;
+  if(id){const i=inv(id);if(!i)return;d=JSON.parse(JSON.stringify(i))}
+  else{
+    const j=job(fromJobId);if(!j)return;
+    d={id:'',number:'',customerId:j.customerId,who:jobWho(j),address:j.address,date:today(),jobIds:[j.id],lines:invoiceFromJob(j),taxRate:db.settings.taxRate,status:'unpaid',method:'',paidDate:'',note:''};
+  }
+  ui.draft=d;invoiceForm();
+}
+function invoiceForm(){
+  const d=ui.draft;ui.sheet='invoice';
+  const quick=['Disposal fee','Overweight fee','Delivery fee','Permit','Mattress / tire fee','Discount'];
+  openSheet(`${head(d.id?'Invoice #'+d.number:'New invoice')}
+  <form data-form="invoice" autocomplete="off">
+    <div class="f"><label for="i-w">Bill to</label><input id="i-w" name="who" value="${esc(d.who)}" required></div>
+    <div class="f"><label for="i-a">Job address</label><input id="i-a" name="address" value="${esc(d.address)}"></div>
+    <div class="f2"><div class="f"><label for="i-d">Invoice date</label><input id="i-d" name="date" type="date" value="${esc(d.date)}" required></div>
+    <div class="f"><label for="i-t">Tax %</label><input id="i-t" name="taxRate" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(d.taxRate)}"></div></div>
+    <h2 style="margin-top:6px">Line items</h2>
+    ${d.lines.map((l,k)=>`<div class="line"><div class="f"><label for="ld${k}">Description</label><input id="ld${k}" name="ld${k}" value="${esc(l.desc)}"></div>
+      <div class="f2" style="align-items:end"><div class="f" style="margin:0"><label for="lq${k}">Qty</label><input id="lq${k}" name="lq${k}" type="number" inputmode="decimal" step="any" value="${esc(l.qty)}"></div>
+      <div class="f" style="margin:0"><label for="lr${k}">Rate ($)</label><input id="lr${k}" name="lr${k}" type="number" inputmode="decimal" step="any" value="${esc(l.rate)}"></div></div>
+      <div style="margin-top:8px;text-align:right"><button type="button" class="btn sm danger" data-act="inv-del" data-v="${k}">Remove</button></div></div>`).join('')}
+    <div class="chips" style="margin-bottom:10px"><button type="button" class="chip" data-act="inv-add">+ Blank line</button>${quick.map(q=>`<button type="button" class="chip" data-act="inv-quick" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div class="card" id="inv-tot"></div>
+    <div class="f" style="margin-top:12px"><span class="l">Status</span>${segRow('status',[['unpaid','Unpaid'],['paid','Paid']],d.status)}</div>
+    ${d.status==='paid'?`<div class="f"><span class="l">Paid by</span>${optsRow('method',[['cash','Cash'],['check','Check'],['card','Card'],['other','Other']],d.method)}</div>`:''}
+    <div class="f"><label for="i-n">Notes on invoice</label><textarea id="i-n" name="note" placeholder="Thank you for your business">${esc(d.note)}</textarea></div>
+    <div class="actions"><button class="btn primary" type="submit">Save invoice</button></div>
+    <div class="actions" style="margin-top:8px"><button type="button" class="btn" data-act="inv-share">Share</button><button type="button" class="btn" data-act="inv-print">Print / PDF</button>${(d.status!=='paid'&&d.id&&(cust(d.customerId)||{}).phone)?`<a class="btn" href="${smsUrl(cust(d.customerId).phone,fillTpl(tpl('pay'),{name:d.who,business:db.settings.business,num:d.number,total:money(invTotals(d).total)}))}">Text reminder</a>`:''}${d.id?`<button type="button" class="btn danger" data-act="inv-delete" data-id="${d.id}">Delete</button>`:''}</div>
+  </form>`);
+  invTotalsUi();
+}
+function invSync(){
+  const f=document.querySelector('form[data-form="invoice"]');if(!f||!ui.draft)return;
+  const v=readForm(f), d=ui.draft;
+  d.who=v.who;d.address=v.address;d.date=v.date;d.taxRate=v.taxRate;d.status=v.status;d.method=v.method;d.note=v.note;
+  d.lines=d.lines.map((l,k)=>({desc:v['ld'+k]!=null?v['ld'+k]:l.desc,qty:v['lq'+k]!=null?v['lq'+k]:l.qty,rate:v['lr'+k]!=null?v['lr'+k]:l.rate}));
+}
+function invTotalsUi(){
+  const el=document.getElementById('inv-tot');if(!el||!ui.draft)return;
+  const t=invTotals(ui.draft);
+  el.innerHTML=`<div class="tot"><span>Subtotal</span><span>${money(t.sub)}</span></div><div class="tot"><span>Tax (${esc(ui.draft.taxRate||0)}%)</span><span>${money(t.tax)}</span></div><div class="tot big"><span>Total</span><span>${money(t.total)}</span></div>`;
+}
+function saveInvoice(f){
+  invSync();const d=ui.draft;
+  if(!d.who.trim())return toast('Enter who this is billed to');
+  d.lines=d.lines.filter(l=>String(l.desc).trim()||Number(l.rate));
+  if(!d.lines.length)return toast('Add at least one line');
+  const rec={customerId:d.customerId||'',who:d.who.trim(),address:d.address.trim(),date:d.date,jobIds:d.jobIds||[],
+    lines:d.lines.map(l=>({desc:String(l.desc).trim(),qty:Number(l.qty)||0,rate:Number(l.rate)||0})),taxRate:Number(d.taxRate)||0,
+    status:d.status,method:d.status==='paid'?(d.method||''):'',paidDate:d.status==='paid'?(d.paidDate||today()):'',note:(d.note||'').trim()};
+  if(d.id){Object.assign(inv(d.id),rec)}
+  else{const n={id:uid(),number:db.settings.nextInvoice++};Object.assign(n,rec);db.invoices.push(n);(rec.jobIds||[]).forEach(id=>{const j=job(id);if(j)j.invoiceId=n.id})}
+  save();closeSheet();render();toast('Invoice saved');
+}
+function invText(d){
+  const t=invTotals(d), s=db.settings;
+  return [s.business+(s.phone?' · '+s.phone:'')+(s.address?'\n'+s.address:''),'',
+    'INVOICE'+(d.number?' #'+d.number:''),'Date: '+fullDay(d.date),'Due: '+fullDay(invDue(d)),'',
+    'Bill to: '+d.who,d.address?'Job site: '+d.address:'','',
+    ...d.lines.map(l=>l.desc+(Number(l.qty)!==1?' ('+l.qty+' x '+money(l.rate)+')':'')+': '+money((Number(l.qty)||0)*(Number(l.rate)||0))),'',
+    'Subtotal: '+money(t.sub),(Number(d.taxRate)?'Tax ('+d.taxRate+'%): '+money(t.tax):''),'TOTAL: '+money(t.total),d.status==='paid'?'PAID':'',d.note?'\n'+d.note:''].filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n');
+}
+async function shareInvoice(d){
+  const text=invText(d);
+  try{
+    if(navigator.share){await navigator.share({title:'Invoice '+(d.number||''),text});return}
+    await navigator.clipboard.writeText(text);toast('Invoice text copied');
+  }catch(e){if(e&&e.name!=='AbortError'){try{await navigator.clipboard.writeText(text);toast('Invoice text copied')}catch(_){toast('Could not share')}}}
+}
+function printInvoice(d){
+  const t=invTotals(d), s=db.settings;
+  $('#printArea').innerHTML=`<h1 style="margin:0">${esc(s.business)}</h1><div>${esc([s.phone,s.address].filter(Boolean).join(' · '))}</div>
+  <h2 style="margin:18px 0 4px;color:#000;text-transform:none;letter-spacing:0;font-size:22px">Invoice${d.number?' #'+d.number:''}${d.status==='paid'?' (PAID)':''}</h2>
+  <div>Date: ${esc(fullDay(d.date))} · Due: ${esc(fullDay(invDue(d)))}</div>
+  <p><b>Bill to:</b> ${esc(d.who)}<br>${d.address?'Job site: '+esc(d.address):''}</p>
+  <table><thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>
+  ${d.lines.map(l=>`<tr><td>${esc(l.desc)}</td><td class="r">${esc(l.qty)}</td><td class="r">${money(l.rate)}</td><td class="r">${money((Number(l.qty)||0)*(Number(l.rate)||0))}</td></tr>`).join('')}
+  </tbody></table><div style="text-align:right">Subtotal ${money(t.sub)}<br>${Number(d.taxRate)?'Tax ('+esc(d.taxRate)+'%) '+money(t.tax)+'<br>':''}<b style="font-size:18px">Total ${money(t.total)}</b></div>${d.note?'<p>'+esc(d.note)+'</p>':''}`;
+  try{window.print()}catch(e){toast('Printing is not available here')}
+}
+
+/* ---------- locations, moves, dump tickets ---------- */
+function locSheet(id,kind){
+  const l=id?loc(id):{name:'',address:'',kind:kind||'yard',feePerTon:'',note:'',active:true};
+  ui.sheet='loc';
+  const dump=l.kind==='dump';
+  simpleSheet(id?'Edit location':(dump?'New dump site':'New yard'),{name:'loc',html:`<input type="hidden" name="id" value="${esc(id||'')}"><input type="hidden" name="kind" value="${esc(l.kind)}">
+    <div class="f"><label for="l-n">Name</label><input id="l-n" name="name" value="${esc(l.name)}" placeholder="${dump?'County transfer station':'Main yard'}" required></div>
+    <div class="f"><label for="l-a">Address</label><input id="l-a" name="address" value="${esc(l.address)}" placeholder="Street, city" ${dump?'':''}></div>
+    ${dump?`<div class="f"><label for="l-f">Fee per ton ($)</label><input id="l-f" name="feePerTon" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(l.feePerTon)}"></div>
+    <label class="chk"><input type="checkbox" name="isDefault"${id&&db.settings.defaultDumpId===id?' checked':''}> Use as default dump site</label>`:''}
+    <div class="f"><label for="l-no">Notes</label><textarea id="l-no" name="note" placeholder="Hours, gate, scale location...">${esc(l.note||'')}</textarea></div>
+    <label class="chk"><input type="checkbox" name="active"${l.active!==false?' checked':''}> Active</label>
+    <div class="actions"><button class="btn primary" type="submit">Save</button></div>`},
+    id?`<div class="actions" style="margin-top:10px"><button type="button" class="btn danger" data-act="loc-delete" data-id="${id}">Delete</button></div>`:'');
+}
+function saveLoc(v){
+  const name=v.name.trim();if(!name)return;
+  let l=v.id?loc(v.id):null;
+  if(!l){l={id:uid()};db.locations.push(l)}
+  Object.assign(l,{name,kind:v.kind,address:v.address.trim(),note:v.note.trim(),active:v.active,feePerTon:v.kind==='dump'?(Number(v.feePerTon)||0):0});
+  if(v.kind==='dump'){if(v.isDefault)db.settings.defaultDumpId=l.id;else if(db.settings.defaultDumpId===l.id)db.settings.defaultDumpId=''}
+}
+function moveSheet(){
+  const ys=yards();if(ys.length<2){toast('Add a second yard first');return}
+  const d=ui.draft&&ui.sheet==='move'?ui.draft:(ui.draft={from:ys[0].id,to:ys[1].id,ids:[]});
+  if(d.to===d.from)d.to=(ys.find(y=>y.id!==d.from)||{}).id;
+  ui.sheet='move';
+  const bx=db.boxes.filter(x=>x.status==='yard'&&boxYard(x)===d.from).sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
+  const recent=db.transfers.slice(-4).reverse();
+  openSheet(`${head('Move dumpsters between yards')}
+  <form data-form="move" autocomplete="off">
+    <div class="f"><span class="l">From</span>${optsRow('from',ys.map(y=>[y.id,y.name]),d.from)}</div>
+    <div class="f"><span class="l">To</span>${optsRow('to',ys.filter(y=>y.id!==d.from).map(y=>[y.id,y.name]),d.to)}</div>
+    <div class="f"><span class="l">Dumpsters to move (${bx.length} in yard)</span>
+    ${bx.length?`<div class="stack" style="gap:6px">${bx.map(x=>`<label class="card row" style="padding:10px 12px;cursor:pointer"><input type="checkbox" name="mv_${x.id}" ${d.ids.includes(x.id)?'checked':''} style="width:22px;height:22px"><b style="font-size:17px">${esc(x.label)}</b><span class="mute">${x.size} yd</span></label>`).join('')}</div>`:'<p class="hint">No dumpsters in this yard.</p>'}</div>
+    <div class="actions"><button class="btn primary" type="submit">Move selected</button></div>
+  </form>
+  ${recent.length?`<h2>Recent moves</h2><div class="stack">${recent.map(t=>`<div class="card sm"><b>${plural(t.count,'dumpster')}</b> ${esc(t.fromName)} → ${esc(t.toName)} · ${esc(shortDay(t.date))}<div class="mute">${esc(t.labels.join(', '))}</div></div>`).join('')}</div>`:''}`);
+}
+function saveMove(f){
+  const v=readForm(f);
+  const ids=Object.keys(v).filter(k=>k.startsWith('mv_')&&v[k]).map(k=>k.slice(3));
+  if(!ids.length)return toast('Tick the dumpsters to move');
+  if(!v.to||v.to===v.from)return toast('Pick a different yard to move to');
+  const labels=[];
+  ids.forEach(i=>{const b=box(i);if(b){b.yardId=v.to;labels.push(b.label)}});
+  db.transfers.push({id:uid(),date:today(),from:v.from,to:v.to,fromName:yardName(v.from),toName:yardName(v.to),count:labels.length,labels});
+  save();closeSheet();render();toast('Moved '+plural(labels.length,'dumpster'));
+}
+function dumpSheet(id){
+  const j=job(id);if(!j)return;
+  const t=j.dump||{siteId:(loc(j.dumpId)||defaultDump()||{}).id||'',tons:'',ticket:''};
+  ui.draft={jobId:id,siteId:t.siteId,tons:t.tons,ticket:t.ticket};ui.sheet='dump';
+  const ds=dumps();
+  openSheet(`${head('Dump ticket')}
+  <form data-form="dump" autocomplete="off">
+    <p class="hint" style="margin-bottom:12px">${esc(jobWho(j))} · ${esc(j.address)}</p>
+    ${ds.length?`<div class="f"><span class="l">Dump site</span>${optsRow('siteId',ds.map(x=>[x.id,x.name+(x.feePerTon?' · '+money(x.feePerTon)+'/ton':'')]),t.siteId)}</div>`:'<p class="hint" style="margin-bottom:12px">No dump sites yet. Add one in Fleet, Locations, to price by weight.</p>'}
+    <div class="f2"><div class="f"><label for="d-t">Weight (tons)</label><input id="d-t" name="tons" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(t.tons)}" required></div>
+    <div class="f"><label for="d-k">Ticket #</label><input id="d-k" name="ticket" value="${esc(t.ticket||'')}"></div></div>
+    <div class="card" id="dump-cost"></div>
+    <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">Save ticket</button></div>
+  </form>`);
+  dumpCostUi();
+}
+function dumpCostUi(){
+  const f=document.querySelector('form[data-form="dump"]'),el=$('#dump-cost');if(!f||!el)return;
+  const v=readForm(f),site=loc(v.siteId),tons=Number(v.tons)||0,rate=site?Number(site.feePerTon)||0:0;
+  el.innerHTML=`<div class="tot"><span>${tons} tons × ${money(rate)}</span><span><b>${money(Math.round(tons*rate*100)/100)}</b></span></div><div class="mute sm">Your dump cost. The invoice line for this uses the same rate; edit it there to mark it up.</div>`;
+}
+function saveDump(f){
+  const v=readForm(f),j=job(ui.draft.jobId);if(!j)return;
+  const tons=Number(v.tons);if(!(tons>=0)||v.tons==='')return toast('Enter the weight in tons');
+  const site=loc(v.siteId),rate=site?Number(site.feePerTon)||0:0;
+  j.dump={siteId:v.siteId||'',siteName:site?site.name:'',tons,ticket:(v.ticket||'').trim(),rate,fee:Math.round(tons*rate*100)/100,date:j.doneDate||today()};
+  save();closeSheet();render();toast('Dump ticket saved');
+}
+
+/* ---------- onboarding wizard ---------- */
+const WIZSTEPS=['Business','Locations','Dumpsters','Trucks','Drivers','Rates'];
+const WIZLAST=5;
+function wizInit(){
+  const st=db.settings;
+  ui.wiz={step:0,business:st.business==='Roll-Off Dispatch'?'':st.business,phone:st.phone,address:st.address,rentalDays:st.rentalDays,
+    yards:[{name:'',address:''}],dumps:[{name:'',address:'',fee:''}],yardId:(defaultYard()||{}).id||'',
+    counts:{10:0,15:0,20:0,30:0,40:0},paste:'',trucks:[{name:'',plate:'',homeId:''}],drivers:[{name:'',phone:''}],
+    prices:Object.assign({},st.prices),extraDayFee:st.extraDayFee,taxRate:st.taxRate,dueDays:st.dueDays,summary:null};
+  wizForm();
+}
+function wizSync(){
+  const f=document.querySelector('form[data-form="wiz"]');if(!f||!ui.wiz)return;
+  const v=readForm(f),w=ui.wiz,g=(k,d)=>v[k]!=null?v[k]:d;
+  if(w.step===0){w.business=v.business;w.phone=v.phone;w.address=v.address;w.rentalDays=v.rentalDays}
+  else if(w.step===1){
+    w.yards=w.yards.map((y,k)=>({name:g('yn'+k,y.name),address:g('ya'+k,y.address)}));
+    w.dumps=w.dumps.map((d,k)=>({name:g('sn'+k,d.name),address:g('sa'+k,d.address),fee:g('sf'+k,d.fee)}));
+  }
+  else if(w.step===2){SIZES.forEach(z=>{w.counts[z]=Math.max(0,Number(v['c'+z])||0)});w.paste=v.paste||'';if(v.yardId!=null)w.yardId=v.yardId}
+  else if(w.step===3)w.trucks=w.trucks.map((t,k)=>({name:g('tn'+k,t.name),plate:g('tp'+k,t.plate),homeId:g('th'+k,t.homeId)}));
+  else if(w.step===4)w.drivers=w.drivers.map((d,k)=>({name:g('dn'+k,d.name),phone:g('dp'+k,d.phone)}));
+  else if(w.step===5){SIZES.forEach(z=>{if(v['p'+z]!=null)w.prices[z]=Number(v['p'+z])||0});w.extraDayFee=v.extraDayFee;w.taxRate=v.taxRate;w.dueDays=v.dueDays}
+}
+function wizSaveLocations(){
+  const w=ui.wiz;
+  w.yards.forEach(y=>{const n=y.name.trim();if(n&&!db.locations.some(l=>l.kind==='yard'&&l.name.toLowerCase()===n.toLowerCase()))db.locations.push({id:uid(),kind:'yard',name:n,address:y.address.trim(),feePerTon:0,note:'',active:true})});
+  w.dumps.forEach(d=>{const n=d.name.trim();if(n&&!db.locations.some(l=>l.kind==='dump'&&l.name.toLowerCase()===n.toLowerCase()))db.locations.push({id:uid(),kind:'dump',name:n,address:d.address.trim(),feePerTon:Number(d.fee)||0,note:'',active:true})});
+  if(!db.settings.defaultDumpId&&dumps()[0])db.settings.defaultDumpId=dumps()[0].id;
+  w.yards=[{name:'',address:''}];w.dumps=[{name:'',address:'',fee:''}];
+  if(!w.yardId||!loc(w.yardId))w.yardId=(defaultYard()||{}).id||'';
+  save();
+}
+function wizForm(){
+  const w=ui.wiz;ui.sheet='wiz';
+  if(w.step>WIZLAST)return wizDone();
+  const total=SIZES.reduce((t,z)=>t+(w.counts[z]||0),0);
+  const rowBtn=(kind,k,n)=>n>1?`<div style="margin-top:8px;text-align:right"><button type="button" class="btn sm danger" data-act="wiz-del" data-name="${kind}" data-v="${k}">Remove</button></div>`:'';
+  let body='';
+  if(w.step===0)body=`<p class="hint" style="margin-bottom:12px">This shows on invoices and texts. You can change it later in Settings.</p>
+    <div class="f"><label for="w-b">Business name</label><input id="w-b" name="business" value="${esc(w.business)}" placeholder="Your company name" autocomplete="off"></div>
+    <div class="f"><label for="w-p">Business phone</label><input id="w-p" name="phone" type="tel" inputmode="tel" value="${esc(w.phone)}"></div>
+    <div class="f"><label for="w-a">Business address</label><input id="w-a" name="address" value="${esc(w.address)}"></div>
+    <div class="f"><label for="w-d">Standard rental length (days)</label>${stepper('rentalDays',w.rentalDays,1,365,'w-d')}</div>`;
+  else if(w.step===1){
+    const ex=db.locations.map(l=>`<div class="card sm row"><span class="pill ${l.kind==='yard'?'s-yard':'s-repair'}">${l.kind==='yard'?'Yard':'Dump'}</span><b>${esc(l.name)}</b></div>`).join('');
+    body=`<p class="hint" style="margin-bottom:12px">Where you keep dumpsters, and where you dump. Addresses are used for route start and end and dump stops. Skip anything you do not need yet.</p>
+    ${ex?`<div class="stack" style="margin-bottom:10px">${ex}</div>`:''}
+    <h2 style="margin-top:6px">Yards / shops</h2>
+    ${w.yards.map((y,k)=>`<div class="line"><div class="f"><label for="yn${k}">Name</label><input id="yn${k}" name="yn${k}" value="${esc(y.name)}" placeholder="${k?'Second yard':'Main yard'}"></div><div class="f" style="margin:0"><label for="ya${k}">Address</label><input id="ya${k}" name="ya${k}" value="${esc(y.address)}" placeholder="Street, city"></div>${rowBtn('yards',k,w.yards.length)}</div>`).join('')}
+    <button type="button" class="btn block" data-act="wiz-add" data-name="yards" style="margin-bottom:8px">+ Add another yard</button>
+    <h2>Dump sites</h2>
+    ${w.dumps.map((d,k)=>`<div class="line"><div class="f"><label for="sn${k}">Name</label><input id="sn${k}" name="sn${k}" value="${esc(d.name)}" placeholder="Transfer station / landfill"></div><div class="f"><label for="sa${k}">Address</label><input id="sa${k}" name="sa${k}" value="${esc(d.address)}"></div><div class="f" style="margin:0"><label for="sf${k}">Fee per ton ($)</label><input id="sf${k}" name="sf${k}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(d.fee)}"></div>${rowBtn('dumps',k,w.dumps.length)}</div>`).join('')}
+    <button type="button" class="btn block" data-act="wiz-add" data-name="dumps" style="margin-bottom:8px">+ Add another dump site</button>`;
+  }
+  else if(w.step===2)body=`<p class="hint" style="margin-bottom:12px">How many dumpsters of each size do you own? They get numbers like 20-01, 20-02. Rename any later.${db.boxes.length?' You already have '+db.boxes.length+'; new ones continue the numbering.':''}</p>
+    ${yards().length>1?`<div class="f"><span class="l">Store these at</span>${optsRow('yardId',yards().map(y=>[y.id,y.name]),w.yardId)}<p class="hint">Run setup again to add boxes for another yard.</p></div>`:''}
+    ${SIZES.map(z=>`<div class="f"><label for="w-c${z}">${z} yard</label>${stepper('c'+z,w.counts[z]||0,0,300,'w-c'+z)}</div>`).join('')}
+    <p class="sm" style="font-weight:700;margin:4px 0 12px">${total} new dumpster${total===1?'':'s'}</p>
+    <details ${w.paste?'open':''} style="margin-bottom:12px"><summary style="font-weight:700;cursor:pointer;padding:8px 0">Already have your own numbers?</summary>
+      <div class="f"><label for="w-paste">Paste a list, one per line</label><textarea id="w-paste" name="paste" rows="6" placeholder="A12, 20&#10;A13, 20&#10;B04, 30">${esc(w.paste)}</textarea><p class="hint">Number, then size in yards. If the number starts with the size, like 30-07, the size is optional.</p></div></details>`;
+  else if(w.step===3)body=`<p class="hint" style="margin-bottom:12px">Add each roll-off truck.</p>
+    ${w.trucks.map((t,k)=>`<div class="line"><div class="f2"><div class="f" style="margin:0"><label for="tn${k}">Name</label><input id="tn${k}" name="tn${k}" value="${esc(t.name)}" placeholder="Truck ${k+1}"></div><div class="f" style="margin:0"><label for="tp${k}">Plate (optional)</label><input id="tp${k}" name="tp${k}" value="${esc(t.plate)}"></div></div>
+      ${yards().length>1?`<div class="f" style="margin:10px 0 0"><span class="l">Home yard</span>${optsRow('th'+k,[['','Default']].concat(yards().map(y=>[y.id,y.name])),t.homeId||'')}</div>`:''}${rowBtn('trucks',k,w.trucks.length)}</div>`).join('')}
+    <button type="button" class="btn block" data-act="wiz-add" data-name="trucks" style="margin-bottom:8px">+ Add another truck</button>`;
+  else if(w.step===4)body=`<p class="hint" style="margin-bottom:12px">Add your drivers, or skip if it is only you.</p>
+    ${w.drivers.map((d,k)=>`<div class="line"><div class="f2"><div class="f" style="margin:0"><label for="dn${k}">Name</label><input id="dn${k}" name="dn${k}" value="${esc(d.name)}"></div><div class="f" style="margin:0"><label for="dp${k}">Phone</label><input id="dp${k}" name="dp${k}" type="tel" inputmode="tel" value="${esc(d.phone)}"></div></div>${rowBtn('drivers',k,w.drivers.length)}</div>`).join('')}
+    <button type="button" class="btn block" data-act="wiz-add" data-name="drivers" style="margin-bottom:8px">+ Add another driver</button>`;
+  else{
+    const sizes=SIZES.filter(z=>(w.counts[z]||0)>0||db.boxes.some(b=>b.size===z));
+    body=`<p class="hint" style="margin-bottom:12px">Base price per size for the standard rental. These feed your invoices.</p>
+    <div class="f2" style="grid-template-columns:repeat(3,1fr)">${(sizes.length?sizes:SIZES).map(z=>`<div class="f"><label for="w-p${z}">${z} yd ($)</label><input id="w-p${z}" name="p${z}" type="number" inputmode="decimal" min="0" value="${esc(w.prices[z]||0)}"></div>`).join('')}</div>
+    <div class="f2"><div class="f"><label for="w-x">Extra day ($)</label><input id="w-x" name="extraDayFee" type="number" inputmode="decimal" min="0" value="${esc(w.extraDayFee)}"></div>
+    <div class="f"><label for="w-t">Sales tax %</label><input id="w-t" name="taxRate" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(w.taxRate)}"></div></div>
+    <div class="f"><label for="w-due">Invoice due after (days)</label>${stepper('dueDays',w.dueDays,0,120,'w-due')}</div>`;
+  }
+  openSheet(`${head('Setup')}
+    <div class="row sm mute" style="margin:-6px 0 6px"><b style="color:var(--ink)">${WIZSTEPS[w.step]}</b><span class="spacer"></span>Step ${w.step+1} of ${WIZLAST+1}</div>
+    <div class="bar"><i style="width:${Math.round((w.step+1)/(WIZLAST+1)*100)}%;background:var(--accent)"></i></div>
+    <form data-form="wiz" autocomplete="off">${body}
+    <div class="actions" style="margin-top:12px">${w.step>0?'<button type="button" class="btn" data-act="wiz-back">Back</button>':''}<button type="submit" class="btn primary">${w.step===WIZLAST?'Finish setup':'Next'}</button></div></form>`);
+}
+function wizAdd(kind){
+  wizSync();
+  ui.wiz[kind].push(({trucks:{name:'',plate:'',homeId:''},drivers:{name:'',phone:''},yards:{name:'',address:''},dumps:{name:'',address:'',fee:''}})[kind]);
+  wizForm();const pn=$('#sheet .pane');pn.scrollTop=pn.scrollHeight;
+}
+function wizDel(kind,k){wizSync();ui.wiz[kind].splice(k,1);rerenderSheet()}
+function parseBoxList(text){
+  const out=[],bad=[];
+  text.split(/\n/).map(l=>l.trim()).filter(Boolean).forEach(line=>{
+    const m=/^(.+?)[,\t\s]+(\d+)\s*(?:yd|yds|yard|yards)?\s*$/i.exec(line);
+    let label,size;
+    if(m){label=m[1].trim();size=Number(m[2])}
+    else{label=line.replace(/[,\t]+$/,'').trim();const q=/^(\d+)[-_ ]/.exec(label);size=q?Number(q[1]):0}
+    if(!SIZES.includes(size)){bad.push(line);size=20}
+    out.push({label,size});
+  });
+  return {out,bad};
+}
+function wizApply(){
+  const w=ui.wiz,st=db.settings;
+  if(w.business.trim())st.business=w.business.trim();
+  st.phone=w.phone.trim();st.address=w.address.trim();st.rentalDays=Math.max(1,Number(w.rentalDays)||7);
+  const has=l=>db.boxes.some(b=>b.label.toLowerCase()===l.toLowerCase());
+  const yid=w.yardId||(defaultYard()||{}).id||'';
+  let boxes=0,skipped=0;
+  SIZES.forEach(z=>{
+    for(let i=0;i<(w.counts[z]||0);i++){
+      let n=1+Math.max(0,...db.boxes.filter(b=>b.size===z).map(b=>{const m=/-(\d+)$/.exec(b.label);return m?Number(m[1]):0}));
+      while(has(z+'-'+pad(n)))n++;
+      db.boxes.push({id:uid(),label:z+'-'+pad(n),size:z,status:'yard',yardId:yid,note:'',rental:null});boxes++;
+    }
+  });
+  const pl=parseBoxList(w.paste||'');
+  pl.out.forEach(b=>{if(has(b.label)){skipped++;return}db.boxes.push({id:uid(),label:b.label,size:b.size,status:'yard',yardId:yid,note:'',rental:null});boxes++});
+  let trucks=0;w.trucks.forEach(t=>{const n=t.name.trim();if(n&&!db.trucks.some(x=>x.name.toLowerCase()===n.toLowerCase())){db.trucks.push({id:uid(),name:n,plate:t.plate.trim(),note:'',driverId:'',homeId:t.homeId||'',active:true});trucks++}});
+  let drivers=0;w.drivers.forEach(d=>{const n=d.name.trim();if(n&&!db.drivers.some(x=>x.name.toLowerCase()===n.toLowerCase())){db.drivers.push({id:uid(),name:n,phone:d.phone.trim(),active:true});drivers++}});
+  SIZES.forEach(z=>{st.prices[z]=Number(w.prices[z])||0});
+  st.extraDayFee=Number(w.extraDayFee)||0;st.taxRate=Number(w.taxRate)||0;st.dueDays=Math.max(0,Number(w.dueDays)||0);
+  save();
+  w.summary={boxes,trucks,drivers,skipped,bad:pl.bad.length,yards:yards().length,dumps:dumps().length};
+}
+function wizDone(){
+  const m=ui.wiz.summary;
+  openSheet(`${head('You are set up')}
+    <div class="stack" style="margin-bottom:14px">
+      <div class="card"><b>${plural(m.boxes,'dumpster')}</b> added${m.skipped?` · ${m.skipped} skipped (number already used)`:''}${m.bad?` · ${plural(m.bad,'line')} had no valid size, set to 20 yd`:''}</div>
+      <div class="card"><b>${plural(m.trucks,'truck')}</b> and <b>${plural(m.drivers,'driver')}</b> added</div>
+      <div class="card"><b>${plural(m.yards,'yard')}</b> and <b>${plural(m.dumps,'dump site')}</b> on file</div>
+    </div>
+    <p class="hint" style="margin-bottom:12px">Next: any dumpsters that are out with customers right now? Open a dumpster and tap <b>Out with a customer</b> so its rental clock is running.</p>
+    <div class="actions"><button class="btn primary" data-act="wiz-go" data-v="boxes">Open dumpsters</button><button class="btn" data-act="wiz-go" data-v="today">Go to Today</button></div>`);
+}
+
+/* ---------- mark a dumpster as out ---------- */
+function outSheet(id){
+  const b=box(id);if(!b)return;
+  ui.draft={boxId:id,customerId:'',newName:'',newPhone:'',address:'',since:today(),days:db.settings.rentalDays};
+  outForm();
+}
+function outForm(){
+  const d=ui.draft,b=box(d.boxId);ui.sheet='out';
+  const t=today(),chips=[0,1,2,3].map(n=>{const x=addDays(t,-n);return `<button type="button" class="chip${d.since===x?' on':''}" data-act="setfield" data-name="since" data-v="${x}">${n===0?'Today':n===1?'Yesterday':n+' days ago'}</button>`}).join('');
+  openSheet(`${head('Dumpster is out')}
+  <p class="hint" style="margin:-4px 0 12px"><b>${esc(boxFull(b))}</b> is with a customer right now.</p>
+  <form data-form="out" autocomplete="off">
+    ${pickField('customerId','cust','Customer',d.customerId,'Choose or add customer')}
+    ${d.customerId?'':`<div class="f2"><div class="f"><label for="o-nn">Name</label><input id="o-nn" name="newName" value="${esc(d.newName)}"></div><div class="f"><label for="o-np">Phone</label><input id="o-np" name="newPhone" type="tel" inputmode="tel" value="${esc(d.newPhone)}"></div></div>`}
+    <div class="f"><label for="o-a">Where is it?</label><input id="o-a" name="address" value="${esc(d.address)}" placeholder="Street, city" required></div>
+    <div class="f"><label for="o-d">Dropped off</label><div class="chips" style="padding-bottom:6px">${chips}</div><input id="o-d" name="since" type="date" value="${esc(d.since)}" required></div>
+    <div class="f"><label for="o-days">Rental length (days)</label>${stepper('days',d.days,1,365,'o-days')}</div>
+    <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+  </form>`);
+}
+function saveOut(f){
+  const d=Object.assign(ui.draft,readForm(f)),b=box(d.boxId);if(!b)return;
+  d.address=(d.address||'').trim();
+  if(!d.address)return toast('Enter where the dumpster is');
+  let cid=d.customerId,name='';
+  if(!cid){const nm=(d.newName||'').trim();if(!nm)return toast('Enter a customer name');const c={id:uid(),name:nm,phone:(d.newPhone||'').trim(),address:d.address,note:''};db.customers.push(c);cid=c.id;name=nm}
+  b.status='onsite';b.rental={customerId:cid,who:name||(cust(cid)||{}).name||'',address:d.address,since:d.since,days:Math.max(1,Number(d.days)||7)};
+  save();closeSheet();render();toast('Marked as out');
+}
+
+/* ---------- reports ---------- */
+const startOfWeek=s=>{const d=parse(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
+function periodRange(k){
+  const t=today();
+  if(k==='week')return [startOfWeek(t),t];
+  if(k==='month')return [t.slice(0,8)+'01',t];
+  if(k==='last'){const d=parse(t.slice(0,8)+'01');d.setDate(0);const e=ymd(d);return [e.slice(0,8)+'01',e]}
+  if(k==='30')return [addDays(t,-29),t];
+  return [t.slice(0,4)+'-01-01',t];
+}
+const PERIODS=[['week','This week'],['month','This month'],['last','Last month'],['30','30 days'],['year','This year']];
+function vReports(){
+  const [a,b]=periodRange(ui.period), inR=d=>!!d&&d>=a&&d<=b;
+  const tot=i=>invTotals(i).total;
+  const invs=db.invoices.filter(i=>inR(i.date));
+  const rev=invs.reduce((t,i)=>t+tot(i),0);
+  const coll=db.invoices.filter(i=>i.status==='paid'&&inR(i.paidDate)).reduce((t,i)=>t+tot(i),0);
+  const done=db.jobs.filter(j=>j.status==='done'&&inR(j.doneDate||(j.completedAt||'').slice(0,10)));
+  const byType={drop:0,pickup:0,swap:0};done.forEach(j=>byType[j.type]++);
+  const dumpCost=done.reduce((t,j)=>t+(j.dump?Number(j.dump.fee)||0:0),0);
+  const tons=done.reduce((t,j)=>t+(j.dump?Number(j.dump.tons)||0:0),0);
+  const outs=done.filter(j=>j.type!=='drop').map(j=>{const sn=(j.snap||[]).find(x=>x.id===j.boxId);return sn&&sn.rental?diff(j.doneDate||today(),sn.rental.since):null}).filter(x=>x!=null);
+  const avgOut=outs.length?(outs.reduce((x,y)=>x+y,0)/outs.length):null;
+  const cm={};invs.forEach(i=>{const k=i.customerId||i.who;cm[k]=cm[k]||{name:i.who,total:0,n:0};cm[k].total+=tot(i);cm[k].n++});
+  const top=Object.values(cm).sort((x,y)=>y.total-x.total).slice(0,5);
+  const w0=startOfWeek(today());
+  const weeks=[...Array(8)].map((_,k)=>{const st=addDays(w0,-7*(7-k)),en=addDays(st,6);return {st,v:db.invoices.filter(i=>i.date>=st&&i.date<=en).reduce((t,i)=>t+tot(i),0)}});
+  const mx=Math.max(1,...weeks.map(w=>w.v));
+  let h=`<div class="chips">${PERIODS.map(([k,l])=>`<button class="chip ${ui.period===k?'on':''}" data-act="period" data-v="${k}">${l}</button>`).join('')}</div>
+  <p class="hint" style="margin:2px 0 10px">${esc(shortDay(a))} to ${esc(shortDay(b))}</p>
+  <div class="tiles"><div class="tile"><span>Invoiced</span><b>${money(rev)}</b></div><div class="tile"><span>Collected</span><b style="color:var(--good)">${money(coll)}</b></div><div class="tile"><span>Dump cost</span><b>${money(dumpCost)}</b></div></div>
+  <div class="tiles" style="margin-top:8px"><div class="tile"><span>Jobs done</span><b>${done.length}</b></div><div class="tile"><span>Tons hauled</span><b>${Math.round(tons*100)/100}</b></div><div class="tile"><span>Avg days out</span><b>${avgOut==null?'-':avgOut.toFixed(1)}</b></div></div>
+  <p class="sm mute" style="margin:8px 0 0">Invoiced minus dump cost: <b style="color:var(--ink)">${money(rev-dumpCost)}</b> · ${byType.drop} drops, ${byType.pickup} pickups, ${byType.swap} swaps</p>
+  <h2>Invoiced by week</h2><div class="card"><div style="display:flex;align-items:flex-end;gap:6px;height:110px">${weeks.map(w=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0"><span class="sm mute" style="font-size:10px;font-variant-numeric:tabular-nums">${w.v?Math.round(w.v):''}</span><div style="width:100%;height:${Math.max(2,Math.round(w.v/mx*80))}px;background:var(--accent);border-radius:4px 4px 0 0"></div></div>`).join('')}</div>
+  <div style="display:flex;gap:6px;margin-top:4px">${weeks.map(w=>`<span class="mute" style="flex:1;text-align:center;font-size:10px">${esc(shortDay(w.st))}</span>`).join('')}</div></div>
+  <h2>Top customers</h2>${top.length?`<div class="stack">${top.map(c=>`<div class="card row"><b class="spacer">${esc(c.name)}</b><span class="mute sm">${plural(c.n,'invoice')}</span><b style="font-variant-numeric:tabular-nums">${money(c.total)}</b></div>`).join('')}</div>`:'<div class="card empty">No invoices in this period.</div>'}
+  <h2>Dumpsters in use</h2>`;
+  const sizes=SIZES.filter(z=>db.boxes.some(x=>x.size===z));
+  const out=db.boxes.filter(x=>x.status==='onsite').length;
+  h+=`<div class="card">`+(db.boxes.length?`<div class="row" style="margin-bottom:8px"><b>${out} of ${db.boxes.length} out now</b><span class="spacer"></span><span class="mute">${Math.round(out/db.boxes.length*100)}%</span></div>`+sizes.map(z=>{const all=db.boxes.filter(x=>x.size===z),o=all.filter(x=>x.status==='onsite').length,r=all.filter(x=>x.status==='repair').length;
+    return `<div style="margin-top:10px"><div class="row sm"><b>${z} yd</b><span class="spacer"></span><span class="mute">${o} out · ${all.length-o-r} available${r?' · '+r+' repair':''} · ${all.length} total</span></div><div class="bar" style="margin:4px 0 0"><i style="width:${Math.round(o/all.length*100)}%;background:var(--drop)"></i></div></div>`}).join(''):'<p class="mute" style="margin:0">Add dumpsters to see utilization.</p>')+`</div>
+  <div class="actions" style="margin-top:16px"><button class="btn" data-act="csv-inv">Export invoices (CSV)</button></div>`;
+  return h;
+}
+async function shareFile(name,text,mime){
+  const file=new File([text],name,{type:mime});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:name});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+    return true;
+  }catch(e){if(!e||e.name!=='AbortError')toast('Export failed');return false}
+}
+function csvInvoices(){
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const rows=[['Invoice','Date','Customer','Address','Subtotal','Tax','Total','Status','Paid date','Paid by']];
+  db.invoices.slice().sort((a,b)=>a.number-b.number).forEach(i=>{const t=invTotals(i);rows.push([i.number,i.date,i.who,i.address,t.sub.toFixed(2),t.tax.toFixed(2),t.total.toFixed(2),i.status,i.paidDate||'',i.method||''])});
+  return rows.map(r=>r.map(q).join(',')).join('\n');
+}
+
+/* ---------- truck upkeep ---------- */
+const SVC_PRESETS=[['Oil change',90],['DOT inspection',365],['Registration',365],['Insurance',365],['Hoist / hydraulics',180],['Tires / brakes',180],['Other',90]];
+function svcStatus(sv){
+  const d=diff(sv.due,today());
+  if(d<0)return {cls:'bad',text:plural(-d,'day')+' overdue',d};
+  if(d===0)return {cls:'warn',text:'Due today',d};
+  if(d<=14)return {cls:'warn',text:'Due in '+plural(d,'day'),d};
+  return {cls:'plain',text:'Due '+shortDay(sv.due),d};
+}
+function upkeepHtml(t){
+  if(!t)return '<p class="hint">Save the truck first, then add service reminders.</p>';
+  const list=(t.services||[]).slice().sort((a,b)=>a.due.localeCompare(b.due));
+  return (list.length?list.map(sv=>{const st=svcStatus(sv);
+    return `<div class="card" style="padding:10px;margin-bottom:8px"><div class="row"><input data-svcf="label" data-tid="${t.id}" data-sid="${sv.id}" value="${esc(sv.label)}" style="flex:1;min-width:0;border:0;background:none;font-weight:800;font-size:16px;padding:0" aria-label="Service name"><span class="pill ${st.cls}">${esc(st.text)}</span></div>
+      <div class="row" style="margin-top:8px"><input type="date" data-svcf="due" data-tid="${t.id}" data-sid="${sv.id}" value="${esc(sv.due)}" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;font-size:16px" aria-label="Due date"><button type="button" class="btn sm primary" data-act="svc-done" data-id="${t.id}" data-v="${sv.id}">Done</button><button type="button" class="btn sm danger" data-act="svc-del" data-id="${t.id}" data-v="${sv.id}" aria-label="Remove">✕</button></div>
+      <p class="hint" style="margin-top:6px">Repeats every ${plural(sv.every,'day')}${sv.last?' · last done '+esc(shortDay(sv.last)):''}</p></div>`}).join(''):'<p class="hint" style="margin-bottom:8px">Nothing tracked yet.</p>')
+    +`<div class="chips" style="flex-wrap:wrap;overflow:visible">${SVC_PRESETS.map(([l],k)=>`<button type="button" class="chip" data-act="svc-add" data-id="${t.id}" data-v="${k}">+ ${esc(l)}</button>`).join('')}</div>`;
+}
+function svcAlerts(){
+  let over=0,soon=0;
+  db.trucks.filter(t=>t.active!==false).forEach(t=>(t.services||[]).forEach(sv=>{const d=svcStatus(sv).d;if(d<0)over++;else if(d<=14)soon++}));
+  return {over,soon};
+}
+
+/* ---------- logic ---------- */
+function snap(j){
+  return [j.boxId,j.newBoxId].filter(Boolean).map(id=>{const b=box(id);return b?{id,status:b.status,yardId:b.yardId||'',rental:b.rental?Object.assign({},b.rental):null}:null}).filter(Boolean);
+}
+function restore(j){
+  (j.snap||[]).forEach(s=>{const b=box(s.id);if(b){b.status=s.status;b.rental=s.rental;b.yardId=s.yardId}});
+  delete j.snap;
+}
+function startJob(id){
+  const j=job(id);if(!j||!isOpen(j))return;
+  if(!j.snap)j.snap=snap(j);
+  j.status='enroute';
+  const going=j.type==='drop'?j.boxId:j.type==='swap'?j.newBoxId:'';
+  const b=box(going);if(b&&b.status==='yard')b.status='transit';
+  save();refresh();toast('Started');
+}
+function completeJob(id){
+  const j=job(id);if(!j||!isOpen(j))return;
+  const need=j.type==='swap'?(j.boxId&&j.newBoxId):j.boxId;
+  if(!need){toast('Assign the dumpster first (Edit)');return}
+  if(!j.snap)j.snap=snap(j);
+  const t=today(), days=Number(j.rentalDays)||db.settings.rentalDays;
+  const setOut=bx=>{bx.status='onsite';bx.rental={customerId:j.customerId,who:jobWho(j),address:j.address,since:t,days}};
+  const homeYard=(truck(j.truckId)||{}).homeId||'';
+  const toYard=bx=>{bx.status='yard';bx.rental=null;bx.yardId=homeYard||boxYard(bx)||''};
+  if(j.type==='drop'){const b=box(j.boxId);if(b)setOut(b)}
+  else if(j.type==='pickup'){const b=box(j.boxId);if(b)toYard(b)}
+  else{const o=box(j.boxId),n=box(j.newBoxId);if(o)toYard(o);if(n)setOut(n)}
+  j.status='done';j.completedAt=new Date().toISOString();j.doneDate=t;
+  save();refresh();toast('Job complete');
+}
+function reopenJob(id){
+  const j=job(id);if(!j)return;
+  restore(j);j.status='scheduled';delete j.completedAt;
+  save();refresh();toast('Job reopened');
+}
+function cancelJob(id){
+  const j=job(id);if(!j)return;
+  if(!confirm('Cancel this job?'))return;
+  restore(j);j.status='cancelled';save();refresh();
+}
+function deleteJob(id){
+  const j=job(id);if(!j)return;
+  if(!confirm('Delete this job for good?'+(j.status==='done'?' Dumpster status will not be changed.':'')))return;
+  if(j.status==='enroute')restore(j);
+  db.jobs=db.jobs.filter(x=>x.id!==id);save();refresh();
+}
+function refresh(){
+  const k=ui.sheet;
+  render();
+  if(k==='jobdetail'){const id=ui.openJob;const j=id&&job(id);if(j)jobDetail(id);else closeSheet()}
+  else closeSheet();
+}
+function readForm(f){
+  const o={};
+  Array.from(f.elements).forEach(el=>{
+    if(!el.name)return;
+    if(el.type==='checkbox')o[el.name]=el.checked;
+    else if(el.type==='radio'){if(el.checked)o[el.name]=el.value}
+    else o[el.name]=el.value;
+  });
+  return o;
+}
+
+function saveJobForm(f){
+  const d=Object.assign(ui.draft,readForm(f));
+  d.address=(d.address||'').trim();
+  if(!d.date)return toast('Pick a date');
+  if(!d.address)return toast('Enter the job address');
+  let cid=d.customerId, who='';
+  if(!cid){
+    const nm=(d.newName||'').trim();
+    if(!nm)return toast('Enter a customer name');
+    const c={id:uid(),name:nm,phone:(d.newPhone||'').trim(),address:d.address,note:''};
+    db.customers.push(c);cid=c.id;who=nm;
+  }
+  if(d.type==='swap'&&d.boxId&&d.newBoxId&&d.boxId===d.newBoxId)return toast('Pick two different dumpsters');
+  const rec={type:d.type,date:d.date,window:d.window,time:d.time,customerId:cid,who:who||(cust(cid)||{}).name||'',address:d.address,
+    boxId:d.boxId||'',newBoxId:d.type==='swap'?(d.newBoxId||''):'',size:d.type==='drop'?(d.size||''):'',truckId:d.truckId||'',driverId:d.driverId||'',
+    rentalDays:Number(d.rentalDays)||db.settings.rentalDays,dumpId:d.type!=='drop'?(d.dumpId||''):'',note:(d.note||'').trim()};
+  if(d.id){const j=job(d.id);Object.assign(j,rec)}
+  else db.jobs.push(Object.assign({id:uid(),status:'scheduled',created:Date.now()},rec));
+  save();
+  if(rec.date!==ui.date&&ui.tab==='today')ui.date=rec.date;
+  closeSheet();render();toast(d.id?'Job saved':'Job scheduled');
+}
+
+function onSubmit(e){
+  const f=e.target.closest('form[data-form]');if(!f)return;
+  e.preventDefault();
+  const k=f.dataset.form, v=readForm(f);
+  if(k==='job')return saveJobForm(f);
+  if(k==='invoice')return saveInvoice(f);
+  if(k==='out')return saveOut(f);
+  if(k==='wiz'){wizSync();const w=ui.wiz;
+    if(w.step===1)wizSaveLocations();
+    if(w.step<WIZLAST){w.step++;wizForm()}else{wizApply();w.step=WIZLAST+1;wizForm();render()}return}
+  if(k==='loc'){saveLoc(v);save();closeSheet();render();return toast('Saved')}
+  if(k==='move')return saveMove(f);
+  if(k==='dump')return saveDump(f);
+  if(k==='box'){
+    const label=v.label.trim();if(!label)return;
+    if(db.boxes.some(b=>b.id!==v.id&&b.label.toLowerCase()===label.toLowerCase()))return toast('That number is already used');
+    let b=v.id?box(v.id):null;
+    if(!b){b={id:uid()};db.boxes.push(b)}
+    b.label=label;b.size=Number(v.size)||20;b.note=v.note.trim();b.yardId=v.yardId||b.yardId||boxYard(b)||'';
+    if(v.status!=='onsite'||!b.rental){b.status=v.status==='onsite'?'yard':v.status;if(b.status!=='onsite')b.rental=null}
+  }else if(k==='cust'){
+    const name=v.name.trim();if(!name)return;
+    let c=v.id?cust(v.id):null;
+    if(!c){c={id:uid()};db.customers.push(c)}
+    Object.assign(c,{name,phone:v.phone.trim(),address:v.address.trim(),note:v.note.trim()});
+  }else if(k==='truck'){
+    const name=v.name.trim();if(!name)return;
+    let t=v.id?truck(v.id):null;
+    if(!t){t={id:uid()};db.trucks.push(t)}
+    Object.assign(t,{name,plate:v.plate.trim(),driverId:v.driverId,homeId:v.homeId||'',note:v.note.trim(),active:v.active});
+  }else if(k==='driver'){
+    const name=v.name.trim();if(!name)return;
+    let d=v.id?driver(v.id):null;
+    if(!d){d={id:uid()};db.drivers.push(d)}
+    Object.assign(d,{name,phone:v.phone.trim(),active:v.active});
+  }else if(k==='settings'){
+    db.settings.business=v.business.trim()||'Roll-Off Dispatch';
+    db.settings.rentalDays=Math.max(1,Number(v.rentalDays)||7);
+    db.settings.phone=v.phone.trim();db.settings.address=v.address.trim();
+    SIZES.forEach(z=>{db.settings.prices[z]=Number(v['price'+z])||0});
+    db.settings.templates=Object.assign({},db.settings.templates);['confirm','ontheway','remind','overdue','pay'].forEach(k=>{if(v['tpl_'+k]&&v['tpl_'+k].trim())db.settings.templates[k]=v['tpl_'+k].trim()});
+    db.settings.extraDayFee=Number(v.extraDayFee)||0;db.settings.taxRate=Number(v.taxRate)||0;db.settings.dueDays=Math.max(0,Number(v.dueDays)||0);
+  }
+  save();closeSheet();render();toast('Saved');
+}
+
+function onChange(e){
+  const d0=e.target.dataset;
+  if(d0&&d0.svcf){const t=truck(d0.tid),sv=t&&(t.services||[]).find(x=>x.id===d0.sid);
+    if(sv){if(d0.svcf==='due'&&e.target.value)sv.due=e.target.value;else if(d0.svcf==='label')sv.label=e.target.value.trim()||sv.label;save();$('#upkeep').innerHTML=upkeepHtml(t);render()}
+    return}
+  const f=e.target.closest('form[data-form="job"]');
+  if(f){
+    const d=ui.draft, n=e.target.name, prev=Object.assign({},d);
+    Object.assign(d,readForm(f));
+    let re=false;
+    if(n==='type'){
+      if(d.type==='drop'){d.boxId=box(d.boxId)&&box(d.boxId).status==='yard'?d.boxId:'';}
+      else{d.boxId=box(d.boxId)&&box(d.boxId).status==='onsite'?d.boxId:'';}
+      if(d.type!=='swap')d.newBoxId='';
+      re=true;
+    }
+    if(n==='customerId'){
+      const c=cust(d.customerId);
+      if(c&&c.address)d.address=c.address;
+      re=true;
+    }
+    if(n==='boxId')re=true;
+    if(n==='boxId'&&d.type!=='drop'){
+      const b=box(d.boxId);
+      if(b&&b.rental){
+        d.customerId=b.rental.customerId&&cust(b.rental.customerId)?b.rental.customerId:d.customerId;
+        d.address=b.rental.address||d.address;
+        if(!d.customerId){d.newName=b.rental.who||d.newName}
+        re=true;
+      }
+    }
+    if(n==='newBoxId')re=true;
+    if(n==='truckId'){
+      const t=truck(d.truckId);
+      if(t&&t.driverId&&!d.driverId){d.driverId=t.driverId;re=true}
+    }
+    if(re)rerenderSheet();
+    return;
+  }
+  const fm=e.target.closest('form[data-form="move"]');
+  if(fm){const v=readForm(fm);ui.draft.ids=Object.keys(v).filter(k=>k.startsWith('mv_')&&v[k]).map(k=>k.slice(3));ui.draft.to=v.to;
+    if(e.target.name==='from'){ui.draft.from=v.from;ui.draft.ids=[];moveSheet()}return}
+  const fd=e.target.closest('form[data-form="dump"]');
+  if(fd){dumpCostUi();return}
+  const fo=e.target.closest('form[data-form="out"]');
+  if(fo){const n=e.target.name;Object.assign(ui.draft,readForm(fo));
+    if(n==='customerId'){const c=cust(ui.draft.customerId);if(c&&c.address)ui.draft.address=c.address;rerenderSheet()}
+    return}
+  const fi=e.target.closest('form[data-form="invoice"]');
+  if(fi&&e.target.name==='status'){invSync();rerenderSheet();return}
+  if(e.target.id==='importFile'){
+    const file=e.target.files[0];if(!file)return;
+    const r=new FileReader();
+    r.onload=()=>{
+      try{
+        const d=JSON.parse(r.result);
+        if(!d||!Array.isArray(d.boxes)||!Array.isArray(d.jobs))throw new Error('bad');
+        if(!confirm('Replace everything on this phone with the backup?'))return;
+        const b=blank();db=Object.assign(b,d,{settings:Object.assign(b.settings,d.settings||{})});
+        save();closeSheet();render();toast('Backup restored');
+      }catch(err){toast('That file is not a valid backup')}
+    };
+    r.readAsText(file);e.target.value='';
+  }
+}
+
+async function exportBackup(){
+  const name='rolloff-backup-'+today()+'.json';
+  const text=JSON.stringify(db,null,2);
+  const file=new File([text],name,{type:'application/json'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});}
+    else{
+      const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();
+    }
+    db.settings.lastBackup=today();save();toast('Backup exported');
+    if($('#sheet.open'))settingsSheet();
+  }catch(e){if(e&&e.name!=='AbortError')toast('Export failed')}
+}
+
+function sampleData(){
+  const t=today(), D=n=>addDays(t,n);
+  const d=blank();
+  d.settings.business='Sample Roll-Off';
+  const mk=(label,size,status,rent)=>({id:uid(),label,size,status,note:'',rental:rent||null});
+  const cs=[['Ridgeview Builders','513-555-0142','2210 Vine St, Cincinnati, OH'],['Maria Delgado','513-555-0177','418 Elm Ave, Norwood, OH'],['Tri-State Roofing','859-555-0108','77 Madison Pike, Covington, KY'],['Dave Wilson','513-555-0123','9 Oak Ln, Mariemont, OH']]
+    .map(([name,phone,address])=>({id:uid(),name,phone,address,note:''}));
+  d.customers=cs;
+  const dr=[{id:uid(),name:'Mike',phone:'513-555-0190',active:true},{id:uid(),name:'Luis',phone:'513-555-0191',active:true}];
+  d.drivers=dr;
+  d.trucks=[{id:uid(),name:'Truck 1',plate:'',note:'Hook lift',driverId:dr[0].id,active:true},{id:uid(),name:'Truck 2',plate:'',note:'Cable hoist',driverId:dr[1].id,active:true}];
+  const y1={id:uid(),kind:'yard',name:'Main Yard',address:'5619 Montgomery Rd, Cincinnati, OH 45212',feePerTon:0,note:'',active:true};
+  const y2={id:uid(),kind:'yard',name:'North Lot',address:'8900 Reading Rd, Cincinnati, OH 45215',feePerTon:0,note:'',active:true};
+  const dp={id:uid(),kind:'dump',name:'County Transfer Station',address:'1700 Dalton Ave, Cincinnati, OH 45214',feePerTon:68,note:'',active:true};
+  d.locations=[y1,y2,dp];d.settings.defaultDumpId=dp.id;
+  const b=[mk('10-01',10,'yard'),mk('20-01',20,'yard'),mk('20-02',20,'yard'),mk('20-03',20,'onsite',{customerId:cs[0].id,who:cs[0].name,address:cs[0].address,since:D(-9),days:7}),
+    mk('30-01',30,'onsite',{customerId:cs[2].id,who:cs[2].name,address:cs[2].address,since:D(-7),days:7}),mk('15-01',15,'onsite',{customerId:cs[1].id,who:cs[1].name,address:cs[1].address,since:D(-3),days:7}),
+    mk('40-01',40,'repair'),mk('20-04',20,'transit')];
+  b.forEach((x,i)=>{x.yardId=i%3===2?y2.id:y1.id});
+  d.trucks.forEach((x,i)=>{x.homeId=i?y2.id:y1.id});
+  d.trucks[0].services=[{id:uid(),label:'Oil change',every:90,due:D(5),last:D(-85)},{id:uid(),label:'DOT inspection',every:365,due:D(120),last:D(-245)}];
+  d.trucks[1].services=[{id:uid(),label:'Hoist / hydraulics',every:180,due:D(-3),last:D(-183)}];
+  d.boxes=b;
+  const J=(o)=>Object.assign({id:uid(),status:'scheduled',created:Date.now()+Math.random(),window:'any',time:'',rentalDays:7,note:'',size:'',boxId:'',newBoxId:'',who:'',truckId:'',driverId:''},o);
+  const [t1,t2]=d.trucks;
+  d.jobs=[
+    J({type:'pickup',date:t,window:'am',customerId:cs[0].id,who:cs[0].name,address:cs[0].address,boxId:b[3].id,truckId:t1.id,driverId:dr[0].id}),
+    J({type:'drop',date:t,window:'am',time:'09:30',customerId:cs[3].id,who:cs[3].name,address:cs[3].address,boxId:b[1].id,truckId:t2.id,driverId:dr[1].id,note:'Park on driveway, left side'}),
+    J({type:'swap',date:t,window:'pm',customerId:cs[2].id,who:cs[2].name,address:cs[2].address,boxId:b[4].id,newBoxId:b[2].id,truckId:t1.id,driverId:dr[0].id}),
+    J({type:'drop',date:t,window:'pm',customerId:cs[1].id,who:cs[1].name,address:'12 Maple Ct, Norwood, OH',size:'20',rentalDays:10}),
+    J({type:'pickup',date:D(1),window:'any',customerId:cs[1].id,who:cs[1].name,address:cs[1].address,boxId:b[5].id,truckId:t2.id,driverId:dr[1].id})
+  ];
+  const L=(desc,qty,rate)=>({desc,qty,rate});
+  d.settings.nextInvoice=1004;
+  d.invoices=[
+    {id:uid(),number:1001,customerId:cs[1].id,who:cs[1].name,address:cs[1].address,date:D(-12),jobIds:[],lines:[L('15 yd dumpster rental (7 days)',1,400)],taxRate:0,status:'paid',method:'check',paidDate:D(-8),note:''},
+    {id:uid(),number:1002,customerId:cs[2].id,who:cs[2].name,address:cs[2].address,date:D(-20),jobIds:[],lines:[L('30 yd dumpster rental (7 days)',1,550),L('Extra rental days (3 x over 7-day term)',3,15),L('Disposal fee',1,120)],taxRate:0,status:'unpaid',method:'',paidDate:'',note:''},
+    {id:uid(),number:1003,customerId:cs[0].id,who:cs[0].name,address:cs[0].address,date:D(-2),jobIds:[],lines:[L('20 yd dumpster rental (7 days)',1,450)],taxRate:0,status:'unpaid',method:'',paidDate:'',note:''}
+  ];
+  return d;
+}
+
+let toastT;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2400)}
+
+/* ---------- events ---------- */
+document.addEventListener('submit',onSubmit);
+document.addEventListener('change',onChange);
+document.addEventListener('input',e=>{
+  if(e.target.closest('form[data-form="dump"]')){dumpCostUi();return}
+  if(e.target.id==='pq'){fillPicker(e.target.value);return}
+  if(e.target.closest('form[data-form="invoice"]')){invSync();invTotalsUi();return}
+  if(e.target.id==='q'){ui.q=e.target.value;const pos=e.target.selectionStart;render();const q=$('#q');if(q){q.focus();q.setSelectionRange(pos,pos)}}
+});
+document.addEventListener('click',e=>{
+  if(e.target.closest('a[href]'))return;
+  const el=e.target.closest('[data-act]');if(!el)return;
+  const a=el.dataset.act, id=el.dataset.id, v=el.dataset.v;
+  switch(a){
+    case 'tab':ui.tab=v;ui.q='';render();window.scrollTo(0,0);break;
+    case 'fab':if(ui.tab==='boxes')boxSheet();else if(ui.tab==='people')custSheet();else openJobNew();break;
+    case 'day':ui.date=v==='0'?today():addDays(ui.date,Number(v));render();break;
+    case 'datepick':break;
+    case 'goboxes':ui.tab='boxes';ui.boxFilter=v;render();window.scrollTo(0,0);break;
+    case 'gojobs':ui.tab='jobs';ui.jobsView='upcoming';ui.jobsType='all';render();window.scrollTo(0,0);break;
+    case 'jobsview':ui.jobsView=v;render();break;
+    case 'jobstype':ui.jobsType=v;render();break;
+    case 'boxfilter':ui.boxFilter=v;render();break;
+    case 'sheet-close':closeSheet();break;
+    case 'settings':settingsSheet();break;
+    case 'job-new':openJobNew();break;
+    case 'job-open':ui.openJob=id;jobDetail(id);break;
+    case 'job-edit':{const j=job(id);if(j){ui.draft=Object.assign(newJobDraft(),j,{customerId:cust(j.customerId)?j.customerId:'',newName:cust(j.customerId)?'':(j.who||'')});jobForm()}break}
+    case 'job-start':e.stopPropagation();startJob(id);break;
+    case 'job-done':e.stopPropagation();completeJob(id);break;
+    case 'job-reopen':reopenJob(id);break;
+    case 'job-cancel':cancelJob(id);break;
+    case 'job-delete':deleteJob(id);break;
+    case 'box-new':boxSheet();break;
+    case 'box-edit':boxSheet(id);break;
+    case 'box-pickup':{e.stopPropagation();const b=box(id);if(!b)break;const r=b.rental||{};
+      closeSheet();
+      openJobNew({type:'pickup',date:r.since?(rental(b).due>today()?rental(b).due:today()):today(),boxId:id,customerId:cust(r.customerId)?r.customerId:'',newName:cust(r.customerId)?'':(r.who||''),address:r.address||'',truckId:'',driverId:''});break}
+    case 'box-delete':{
+      if(db.jobs.some(j=>isOpen(j)&&(j.boxId===id||j.newBoxId===id))){toast('Cancel or finish its open jobs first');break}
+      if(!confirm('Delete this dumpster?'))break;
+      db.boxes=db.boxes.filter(b=>b.id!==id);save();closeSheet();render();break}
+    case 'cust-new':custSheet();break;
+    case 'cust-edit':custSheet(id);break;
+    case 'cust-job':{e.stopPropagation();const c=cust(id);if(!c)break;closeSheet();openJobNew({customerId:id,address:c.address||''});break}
+    case 'cust-delete':{
+      if(db.boxes.some(b=>b.status==='onsite'&&b.rental&&b.rental.customerId===id)){toast('They still have a dumpster out');break}
+      if(!confirm('Delete this customer? Past jobs keep their name.'))break;
+      db.jobs.forEach(j=>{if(j.customerId===id){j.who=(cust(id)||{}).name||j.who;j.customerId=''}});
+      db.customers=db.customers.filter(c=>c.id!==id);save();closeSheet();render();break}
+    case 'truck-new':truckSheet();break;
+    case 'truck-edit':truckSheet(id);break;
+    case 'truck-delete':
+      if(!confirm('Delete this truck? Jobs on it become unassigned.'))break;
+      db.jobs.forEach(j=>{if(j.truckId===id)j.truckId=''});db.trucks=db.trucks.filter(t=>t.id!==id);save();closeSheet();render();break;
+    case 'driver-new':driverSheet();break;
+    case 'driver-edit':driverSheet(id);break;
+    case 'driver-delete':
+      if(!confirm('Delete this driver?'))break;
+      db.jobs.forEach(j=>{if(j.driverId===id)j.driverId=''});db.trucks.forEach(t=>{if(t.driverId===id)t.driverId=''});
+      db.drivers=db.drivers.filter(d=>d.id!==id);save();closeSheet();render();break;
+    case 'pick-cust':{const f=document.querySelector('form[data-form="job"]');if(f)Object.assign(ui.draft,readForm(f));const c=cust(id);if(c){ui.draft.customerId=id;if(c.address)ui.draft.address=c.address}rerenderSheet();break}
+    case 'mv':{
+      e.stopPropagation();const j=job(id);if(!j)break;
+      const grp=db.jobs.filter(x=>x.date===j.date&&x.truckId===j.truckId&&x.status!=='cancelled').sort(cmpRoute);
+      grp.forEach((x,k)=>{x.seq=k*10});
+      const open=grp.filter(isOpen),oi=open.indexOf(j),tgt=open[oi+Number(v)];
+      if(tgt){const t=j.seq;j.seq=tgt.seq;tgt.seq=t}
+      save();render();break}
+    case 'pick':{const f=document.querySelector('#sheet form[data-form]');if(f)Object.assign(ui.draft,readForm(f));openPicker(el.dataset.name,el.dataset.kind);break}
+    case 'pick-close':closePicker();break;
+    case 'moneyview':ui.moneyView=v;render();break;
+    case 'period':ui.period=v;render();break;
+    case 'csv-inv':shareFile('invoices-'+today()+'.csv',csvInvoices(),'text/csv');break;
+    case 'gofleet':ui.tab='fleet';render();window.scrollTo(0,0);break;
+    case 'svc-add':{const t=truck(id);if(!t)break;const [l,every]=SVC_PRESETS[Number(v)];t.services=t.services||[];t.services.push({id:uid(),label:l,every,due:addDays(today(),every),last:''});save();$('#upkeep').innerHTML=upkeepHtml(t);render();break}
+    case 'svc-done':{const t=truck(id),sv=t&&(t.services||[]).find(x=>x.id===v);if(!sv)break;sv.last=today();sv.due=addDays(today(),sv.every);save();$('#upkeep').innerHTML=upkeepHtml(t);render();toast('Marked done. Next due '+shortDay(sv.due));break}
+    case 'svc-del':{const t=truck(id);if(!t||!confirm('Remove this reminder?'))break;t.services=(t.services||[]).filter(x=>x.id!==v);save();$('#upkeep').innerHTML=upkeepHtml(t);render();break}
+    case 'loc-new':locSheet('',v);break;
+    case 'loc-edit':locSheet(id);break;
+    case 'loc-delete':{if(!confirm('Delete this location? Dumpsters and trucks tied to it fall back to the default yard.'))break;
+      db.boxes.forEach(b=>{if(b.yardId===id)b.yardId=''});db.trucks.forEach(t=>{if(t.homeId===id)t.homeId=''});db.jobs.forEach(j=>{if(j.dumpId===id)j.dumpId=''});
+      if(db.settings.defaultDumpId===id)db.settings.defaultDumpId='';
+      db.locations=db.locations.filter(l=>l.id!==id);save();closeSheet();render();break}
+    case 'yardfilter':ui.yardFilter=v;render();break;
+    case 'move-new':ui.draft=null;ui.sheet=null;moveSheet();break;
+    case 'dump-log':dumpSheet(id);break;
+    case 'wiz':closeSheet();wizInit();break;
+    case 'wiz-back':wizSync();ui.wiz.step=Math.max(0,ui.wiz.step-1);wizForm();break;
+    case 'wiz-add':wizAdd(el.dataset.name);break;
+    case 'wiz-del':wizDel(el.dataset.name,Number(v));break;
+    case 'wiz-go':closeSheet();ui.tab=v;if(v==='boxes')ui.boxFilter='all';render();window.scrollTo(0,0);break;
+    case 'box-out':closeSheet();outSheet(id);break;
+    case 'setfield':{const f=document.querySelector('#sheet form[data-form]');if(f)Object.assign(ui.draft,readForm(f));ui.draft[el.dataset.name]=v;rerenderSheet();break}
+    case 'pick-set':{const nm=ui.pick.name;ui.draft[nm]=v;const inp=document.querySelector('#sheet input[name="'+nm+'"]');closePicker();if(inp){inp.value=v;inp.dispatchEvent(new Event('change',{bubbles:true}))}break}
+    case 'step':{const f=el.closest('form'),inp=f.querySelector('input[name="'+el.dataset.name+'"]');const mn=inp.min===''?1:Number(inp.min),mx=inp.max===''?999:Number(inp.max);inp.value=Math.min(mx,Math.max(mn,(Number(inp.value)||0)+Number(v)));inp.dispatchEvent(new Event('change',{bubbles:true}));break}
+    case 'setdate':{const f=document.querySelector('form[data-form="job"]');if(f)Object.assign(ui.draft,readForm(f));ui.draft.date=v;rerenderSheet();break}
+    case 'inv-open':invoiceSheet(id);break;
+    case 'inv-from-job':invoiceSheet('',id);break;
+    case 'inv-add':invSync();ui.draft.lines.push({desc:'',qty:1,rate:0});rerenderSheet();break;
+    case 'inv-quick':invSync();ui.draft.lines.push({desc:v,qty:1,rate:0});rerenderSheet();break;
+    case 'inv-del':invSync();ui.draft.lines.splice(Number(v),1);rerenderSheet();break;
+    case 'inv-share':invSync();shareInvoice(ui.draft);break;
+    case 'inv-print':invSync();printInvoice(ui.draft);break;
+    case 'inv-delete':{if(!confirm('Delete this invoice?'))break;
+      db.jobs.forEach(j=>{if(j.invoiceId===id)delete j.invoiceId});db.invoices=db.invoices.filter(i=>i.id!==id);save();closeSheet();render();break}
+    case 'invfilter':ui.invFilter=v;render();break;
+    case 'export':exportBackup();break;
+    case 'import':$('#importFile').click();break;
+    case 'sample':
+      if((db.boxes.length||db.jobs.length)&&!confirm('This replaces your current data with sample data. Continue?'))break;
+      db=sampleData();save();closeSheet();ui.date=today();render();toast('Sample data loaded');break;
+    case 'erase':
+      if(!confirm('Erase all dumpsters, jobs and customers from this phone?'))break;
+      if(!confirm('Really erase everything? Export a backup first if unsure.'))break;
+      db=blank();save();closeSheet();render();toast('Erased');break;
+  }
+});
+document.addEventListener('change',e=>{
+  if(e.target.dataset&&e.target.dataset.act==='datepick'&&e.target.value){ui.date=e.target.value;render()}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#sheet.open')){render()}});
+
+render();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
