@@ -143,6 +143,14 @@ h2 .n{background:var(--soft);border-radius:10px;padding:1px 8px;font-size:12px;l
 .kv dd{margin:0;overflow-wrap:anywhere}
 #printArea{display:none}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important;color:#000;background:#fff;padding:24px;font:14px/1.4 -apple-system,Helvetica,Arial,sans-serif}#printArea table{width:100%;border-collapse:collapse;margin:16px 0}#printArea th,#printArea td{padding:6px 4px;border-bottom:1px solid #ccc;text-align:left}#printArea .r{text-align:right}}
+.hero{background:var(--ink);color:var(--bg);border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:1.3fr 1fr;gap:12px;width:100%;text-align:left;border:0;font:inherit;cursor:pointer}
+.hero span{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+.hero b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:2px}
+.hero .sub b{font-size:20px}
+.hero small{display:block;opacity:.75;font-size:12px;margin-top:2px}
+button.tile{font:inherit;text-align:left;cursor:pointer}
+.free{display:flex;gap:6px;flex-wrap:wrap}
+.free .pill b{font-variant-numeric:tabular-nums}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
 .tile span{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
@@ -326,6 +334,23 @@ function counts(){
   return c;
 }
 
+function dashboard(){
+  const t=today(),tot=i=>invTotals(i).total,sum=a=>a.reduce((x,y)=>x+y,0);
+  const invT=db.invoices.filter(i=>i.date===t),sales=sum(invT.map(tot));
+  const coll=sum(db.invoices.filter(i=>i.status==='paid'&&i.paidDate===t).map(tot));
+  const jt=db.jobs.filter(j=>j.date===t&&j.status!=='cancelled'),jd=jt.filter(j=>j.status==='done').length;
+  const unpaid=db.invoices.filter(i=>i.status!=='paid'),ar=sum(unpaid.map(tot)),od=sum(unpaid.filter(i=>diff(t,invDue(i))>0).map(tot));
+  const w0=startOfWeek(t),wk=sum(db.invoices.filter(i=>i.date>=w0&&i.date<=t).map(tot)),mo=sum(db.invoices.filter(i=>i.date.slice(0,7)===t.slice(0,7)).map(tot));
+  const doneToday=db.jobs.filter(j=>j.status==='done'&&j.doneDate===t),pr=sum(doneToday.map(j=>jobMoney(j).profit||0)),hasPr=doneToday.some(j=>jobMoney(j).profit!=null);
+  const next=db.jobs.filter(j=>isOpen(j)&&j.date===t).sort(cmpRoute)[0];
+  const out=db.boxes.filter(b=>b.status==='onsite').length,avail=db.boxes.filter(b=>b.status==='yard');
+  const free=SIZES.filter(z=>db.boxes.some(b=>b.size===z)).map(z=>{const n=avail.filter(b=>b.size===z).length;return `<span class="pill ${n?'good':'bad'}"><b>${n}</b> ${z} yd</span>`}).join('');
+  return `<button type="button" class="hero" data-act="gomoney" data-v="invoices"><div><span>Sales today</span><b>${money(sales)}</b><small>${plural(invT.length,'invoice')}</small></div><div class="sub"><span>Collected</span><b>${money(coll)}</b><small>${hasPr?'Est. profit '+money(pr):'cash in today'}</small></div></button>
+  <div class="tiles" style="margin-top:8px"><div class="tile"><span>Jobs today</span><b>${jd}/${jt.length}</b></div><button type="button" class="tile" data-act="gomoney" data-v="unpaid"><span>Unpaid</span><b>${money(ar)}</b></button><button type="button" class="tile" data-act="gomoney" data-v="unpaid"><span>Overdue</span><b style="color:${od?'var(--bad)':'inherit'}">${money(od)}</b></button></div>
+  <div class="tiles" style="margin-top:8px"><div class="tile"><span>This week</span><b>${money(wk)}</b></div><div class="tile"><span>This month</span><b>${money(mo)}</b></div><div class="tile"><span>Boxes out</span><b>${out}/${db.boxes.length}</b></div></div>
+  ${db.boxes.length?`<h2 style="margin:14px 0 6px">Available in yard</h2><div class="free">${free||'<span class="mute sm">No dumpsters yet</span>'}</div>`:''}
+  ${next?`<h2 style="margin:14px 0 6px">Next up</h2>${jobCard(next,false)}`:''}`;
+}
 function vToday(){
   const c=counts(), t=today();
   const overdue=db.boxes.filter(b=>{const r=rental(b);return r&&r.over>0}).length;
@@ -335,7 +360,8 @@ function vToday(){
   if(!db.boxes.length&&!db.jobs.length){
     h+=`<div class="card empty"><b>Welcome</b>Set up your dumpsters, trucks and drivers in a few quick steps, then schedule jobs. Or load sample data to look around.<div class="stack" style="margin-top:14px"><button class="btn primary" data-act="wiz">Start setup</button><button class="btn" data-act="sample">Load sample data</button></div></div>`;
   }
-  h+=`<div class="stats">${[['yard','Yard'],['onsite','On site'],['transit','Transit'],['repair','Repair']].map(([k,l])=>`<button class="stat" data-act="goboxes" data-v="${k}"><b class="s-${k}" style="color:var(--${k==='yard'?'good':k==='onsite'?'drop':k==='transit'?'warn':'bad'})">${c[k]}</b><span class="mute">${l}</span></button>`).join('')}</div>`;
+  if(db.boxes.length||db.jobs.length||db.invoices.length)h+=dashboard();
+  h+=`<div class="stats" style="margin-top:12px">${[['yard','Yard'],['onsite','On site'],['transit','Transit'],['repair','Repair']].map(([k,l])=>`<button class="stat" data-act="goboxes" data-v="${k}"><b class="s-${k}" style="color:var(--${k==='yard'?'good':k==='onsite'?'drop':k==='transit'?'warn':'bad'})">${c[k]}</b><span class="mute">${l}</span></button>`).join('')}</div>`;
   if(yards().length>1){const yc=db.boxes.filter(b=>b.status==='yard');h+=`<div class="sm mute" style="margin-top:8px;text-align:center">In yard: ${yards().map(y=>esc(y.name)+' <b style="color:var(--ink)">'+yc.filter(b=>boxYard(b)===y.id).length+'</b>').join(' · ')}</div>`}
   const al=[];
   if(overdue)al.push(`<button class="alert" data-act="goboxes" data-v="onsite"><span><b>${plural(overdue,'dumpster')} overdue</b><br><span class="mute sm">Tap to see who has them</span></span></button>`);
@@ -1824,6 +1850,7 @@ document.addEventListener('click',e=>{
     case 'fab':if(ui.tab==='boxes')boxSheet();else if(ui.tab==='people')custSheet();else openJobNew();break;
     case 'day':ui.date=v==='0'?today():addDays(ui.date,Number(v));render();break;
     case 'datepick':break;
+    case 'gomoney':ui.tab='money';ui.moneyView='invoices';if(v==='unpaid')ui.invFilter='unpaid';render();window.scrollTo(0,0);break;
     case 'goboxes':ui.tab='boxes';ui.boxFilter=v;render();window.scrollTo(0,0);break;
     case 'gojobs':ui.tab='jobs';ui.jobsView='upcoming';ui.jobsType='all';render();window.scrollTo(0,0);break;
     case 'jobsview':ui.jobsView=v;render();break;
