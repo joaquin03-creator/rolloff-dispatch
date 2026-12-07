@@ -35,6 +35,17 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-s
 html.locked{overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:inherit}
+.adv-i{border-left:4px solid var(--drop);background:var(--soft);border-radius:8px;padding:8px 10px;margin:8px 0}.adv-i.warn{border-left-color:var(--warn)}.adv-i.bad{border-left-color:var(--bad)}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.pgrid button{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;overflow:hidden;padding:0;background:var(--soft);position:relative;cursor:pointer}
+.pgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.pgrid small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 4px;text-align:left}
+label.chip{position:relative}
+.fileh{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
+#viewer{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.94);display:none;flex-direction:column}
+#viewer.open{display:flex}
+#viewer img{flex:1;min-height:0;object-fit:contain;width:100%}
+#viewer .vb{display:flex;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));justify-content:center;flex-wrap:wrap;color:#fff;font-size:14px}
 #hdr{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
 #hdr h1{font-size:20px;line-height:1.1;margin:0;font-weight:800;letter-spacing:-.01em;flex:1;min-width:0}
 #hdr h1 small{display:block;font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.02em;text-transform:uppercase;margin-bottom:2px}
@@ -182,6 +193,7 @@ h2 .n{background:var(--soft);border-radius:10px;padding:1px 8px;font-size:12px;l
 <div id="picker"></div>
 <div id="toast" role="status"></div>
 <div id="printArea"></div>
+<div id="viewer"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
 <script>
@@ -206,9 +218,20 @@ function dayLabel(s){
 const fullDay=s=>parse(s).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
 const shortDay=s=>parse(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 function fmtTime(t){if(!t)return'';const [h,m]=t.split(':').map(Number);return ((h%12)||12)+':'+pad(m)+' '+(h<12?'AM':'PM')}
-const WIN={am:'Morning',any:'Anytime',pm:'Afternoon'};
+const WIN={am:'Morning',mid:'Midday',pm:'Afternoon',eve:'Evening',any:'Anytime'};
 const TYPE={drop:'Drop off',pickup:'Pick up',swap:'Swap'};
-const SIZES=[10,15,20,30,40];
+let SIZES=[10,15,20,30,40];
+const MATERIAL=[['','Not set'],['general','General debris'],['construction','Construction / remodel'],['heavy','Concrete / dirt / brick'],['roofing','Roofing'],['yard','Yard waste'],['cleanout','Household cleanout'],['other','Other']];
+const PLACE=[['','Not set'],['driveway','Driveway'],['street','Street / curb'],['lot','Parking lot'],['lawn','Yard / lawn'],['other','Other']];
+const PERMIT=[['','Not set'],['na','Not needed'],['have','Have permit'],['need','Need to get one']];
+const PHOTO_KINDS=[['place','Placement'],['pickup','Pickup'],['ticket','Ticket'],['damage','Damage'],['other','Other']];
+const PAY=[['cash','Cash'],['check','Check'],['card','Card'],['ach','ACH / Zelle'],['app','Venmo / Cash App'],['other','Other']];
+const LIC=[['','Not set'],['none','No CDL'],['b','CDL B'],['a','CDL A']];
+const TRUCKKIND=[['','Not set'],['hook','Hook lift'],['cable','Cable hoist'],['tilt','Tilt / roll-off']];
+const COND=[['','Not set'],['good','Good'],['fair','Fair'],['paint','Needs paint'],['dmg','Damaged']];
+const DOOR=[['','Not set'],['swing','Swing doors'],['gate','Drop gate'],['walk','Walk-in door']];
+const LBL=l=>Object.fromEntries(l);
+const MATLBL=LBL(MATERIAL),PLACELBL=LBL(PLACE),PERMITLBL=LBL(PERMIT),PHOTOLBL=LBL(PHOTO_KINDS),LICLBL=LBL(LIC),KINDLBL=LBL(TRUCKKIND),CONDLBL=LBL(COND),DOORLBL=LBL(DOOR);
 const mapUrl=a=>'https://maps.apple.com/?q='+encodeURIComponent(a);
 const telUrl=p=>'tel:'+String(p).replace(/[^\d+]/g,'');
 const ICON={
@@ -225,12 +248,17 @@ const ICON={
 const svg=(k,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 /* ---------- data ---------- */
-const blank=()=>({v:1,settings:{business:'Vegas Dumpsters',rentalDays:7,lastBackup:'',phone:'',address:'',prices:{10:350,15:400,20:450,30:550,40:650},extraDayFee:15,taxRate:0,dueDays:7,nextInvoice:1001,defaultDumpId:'',templates:{confirm:'Hi {name}, this is {business}. We have your dumpster {type} scheduled for {date}, {window}, at {address}. Please reply if anything changes. Thank you!',ontheway:'Hi {name}, this is {business}. We are on our way to {address} for your dumpster {type}. See you soon!',remind:'Hi {name}, this is {business}. Your dumpster at {address} is due for pickup {due}. Reply with a good time, or let us know if you would like extra days. Thank you!',overdue:'Hi {name}, this is {business}. A friendly note that your dumpster at {address} is {over} past its rental term. Extra days are {fee} per day. Let us know when you are ready for pickup. Thank you!',pay:'Hi {name}, this is {business}. A friendly reminder that invoice #{num} for {total} is still open. Let us know if you have any questions. Thank you!'}},boxes:[],trucks:[],drivers:[],customers:[],jobs:[],invoices:[],locations:[],transfers:[]});
+const blank=()=>({v:1,settings:{business:'Vegas Dumpsters',rentalDays:7,lastBackup:'',phone:'',address:'',prices:{10:350,15:400,20:450,30:550,40:650},extraDayFee:15,taxRate:0,dueDays:7,nextInvoice:1001,defaultDumpId:'',sizes:[10,15,20,30,40],dayOpts:[3,7,10,14,30],included:{10:1,15:1.5,20:2,30:3,40:4},overRate:0,disposalMode:'all',extras:[{label:'Delivery fee',rate:0},{label:'Dry run',rate:75},{label:'Relocation on site',rate:50},{label:'Mattress / tire fee',rate:25},{label:'Permit fee',rate:0},{label:'Fuel surcharge',rate:0},{label:'Discount',rate:0}],jobCost:{fuel:0,labor:0,other:0},comp:{usdot:'',reg:'',permit:'',insCarrier:'',insExp:'',note:'',reviewed:false},templates:{confirm:'Hi {name}, this is {business}. We have your dumpster {type} scheduled for {date}, {window}, at {address}. Please reply if anything changes. Thank you!',ontheway:'Hi {name}, this is {business}. We are on our way to {address} for your dumpster {type}. See you soon!',remind:'Hi {name}, this is {business}. Your dumpster at {address} is due for pickup {due}. Reply with a good time, or let us know if you would like extra days. Thank you!',overdue:'Hi {name}, this is {business}. A friendly note that your dumpster at {address} is {over} past its rental term. Extra days are {fee} per day. Let us know when you are ready for pickup. Thank you!',pay:'Hi {name}, this is {business}. A friendly reminder that invoice #{num} for {total} is still open. Let us know if you have any questions. Thank you!'}},boxes:[],trucks:[],drivers:[],customers:[],jobs:[],invoices:[],locations:[],transfers:[]});
+function mergeDb(d){const b=blank();d.settings=d.settings||{};['comp','jobCost'].forEach(k=>{d.settings[k]=Object.assign({},b.settings[k],d.settings[k]||{})});d.settings.included=Object.assign({},b.settings.included,d.settings.included||{});return Object.assign(b,d,{settings:Object.assign(b.settings,d.settings)})}
 let db=load();
+function syncSizes(){const a=(db.settings.sizes||[]).map(Number).filter(n=>n>0);SIZES=(a.length?a:[10,15,20,30,40]).filter((x,i,r)=>r.indexOf(x)===i).sort((x,y)=>x-y)}
+syncSizes();
+const dayOpts=()=>db.settings.dayOpts&&db.settings.dayOpts.length?db.settings.dayOpts:[3,7,10,14,30];
+const extraList=()=>Array.isArray(db.settings.extras)?db.settings.extras:blank().settings.extras;
 function load(){
   try{
     const r=localStorage.getItem(KEY);
-    if(r){const d=JSON.parse(r);if(d.settings&&d.settings.business==='Roll-Off Dispatch')d.settings.business='Vegas Dumpsters';const b=blank();return Object.assign(b,d,{settings:Object.assign(b.settings,d.settings||{})})}
+    if(r){const d=JSON.parse(r);if(d.settings&&d.settings.business==='Roll-Off Dispatch')d.settings.business='Vegas Dumpsters';return mergeDb(d)}
   }catch(e){}
   return blank();
 }
@@ -258,7 +286,7 @@ const box=id=>by(db.boxes,id), cust=id=>by(db.customers,id), truck=id=>by(db.tru
 /* ---------- ui state ---------- */
 const ui={moneyView:'invoices',period:'month',yardFilter:'all',invFilter:'unpaid',tab:'today',date:today(),jobsView:'upcoming',jobsType:'all',boxFilter:'all',q:'',sheet:null,draft:null};
 const isOpen=j=>j.status==='scheduled'||j.status==='enroute';
-function timeKey(j){return j.time||({am:'08:00',any:'12:00',pm:'13:00'})[j.window||'any']}
+function timeKey(j){return j.time||({am:'08:00',mid:'11:00',any:'12:00',pm:'13:00',eve:'17:00'})[j.window||'any']}
 const cmpRoute=(a,b)=>((a.seq!=null?a.seq:1e9)-(b.seq!=null?b.seq:1e9))||cmpJob(a,b);
 const cmpJob=(a,b)=>a.date.localeCompare(b.date)||timeKey(a).localeCompare(timeKey(b))||(a.created||0)-(b.created||0);
 
@@ -315,6 +343,10 @@ function vToday(){
   if(missed)al.push(`<button class="alert warn" data-act="gojobs"><span><b>${plural(missed,'job')} from earlier days still open</b><br><span class="mute sm">Complete, move or cancel them</span></span></button>`);
   const sa=svcAlerts();
   if(sa.over||sa.soon)al.push(`<button class="alert ${sa.over?'':'warn'}" data-act="gofleet"><span><b>${sa.over?plural(sa.over,'truck service item')+' overdue':plural(sa.soon,'truck service item')+' due soon'}</b>${sa.over&&sa.soon?' · '+sa.soon+' more soon':''}<br><span class="mute sm">Tap to open Fleet</span></span></button>`);
+  if(db.boxes.length||db.jobs.length||db.trucks.length||db.drivers.length){
+    const adv=advisories(),nb=adv.filter(a=>a.l!=='info').length;
+    if(adv.length)al.push(`<button class="alert ${adv.some(a=>a.l==='bad')?'':nb?'warn':'info'}" data-act="adv"><span><b>Heads-up: ${plural(adv.length,'item')}</b><br><span class="mute sm">${nb?nb+' need attention · ':''}records, permits, missing proof</span></span></button>`);
+  }
   const lb=db.settings.lastBackup;
   if((db.boxes.length||db.jobs.length)&&(!lb||diff(t,lb)>14))al.push(`<button class="alert info" data-act="settings"><span><b>${lb?'Backup is '+diff(t,lb)+' days old':'No backup yet'}</b><br><span class="mute sm">Export a copy so data is not lost with the phone</span></span></button>`);
   if(al.length)h+=`<div class="stack" style="margin-top:12px">${al.join('')}</div>`;
@@ -381,7 +413,7 @@ function boxLine(j){
 function jobCtx(j){
   const s=db.settings;
   return {name:jobWho(j),business:s.business,type:({drop:'delivery',pickup:'pickup',swap:'swap'})[j.type],date:fullDay(j.date),
-    window:j.time?'around '+fmtTime(j.time):({am:'in the morning',pm:'in the afternoon',any:'during the day'})[j.window||'any'],address:j.address};
+    window:j.time?'around '+fmtTime(j.time):({am:'in the morning',mid:'around midday',pm:'in the afternoon',eve:'in the evening',any:'during the day'})[j.window||'any'],address:j.address};
 }
 function boxCtx(b){
   const s=db.settings,r=b.rental,ri=rental(b);
@@ -456,7 +488,7 @@ function vFleet(){
   if(!db.trucks.length)h+=`<div class="card empty"><b>No trucks</b>Add each roll-off truck.</div>`;
   else h+=`<div class="stack">`+db.trucks.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(t=>{
     const d=driver(t.driverId), n=db.jobs.filter(j=>j.truckId===t.id&&j.date===today()&&j.status!=='cancelled').length;
-    return `<div class="card row" data-act="truck-edit" data-id="${t.id}" style="cursor:pointer"><div class="spacer"><b>${esc(t.name)}</b>${t.active===false?' <span class="pill plain">Inactive</span>':''}<div class="sm mute">${esc([t.plate,t.homeId&&loc(t.homeId)?'Home: '+loc(t.homeId).name:'',d?'Usual: '+d.name:'',t.note].filter(Boolean).join(' · '))}</div></div><span class="stack" style="gap:4px;align-items:flex-end"><span class="pill plain">${plural(n,'job')} today</span>${(()=>{const w=(t.services||[]).map(svcStatus).filter(x=>x.d<=14).sort((a,b)=>a.d-b.d)[0];return w?`<span class="pill ${w.cls}">Service: ${esc(w.text)}</span>`:''})()}</span></div>`}).join('')+`</div>`;
+    return `<div class="card row" data-act="truck-edit" data-id="${t.id}" style="cursor:pointer"><div class="spacer"><b>${esc(t.name)}</b>${t.active===false?' <span class="pill plain">Inactive</span>':''}<div class="sm mute">${esc([t.plate,t.kind?KINDLBL[t.kind]:'',t.homeId&&loc(t.homeId)?'Home: '+loc(t.homeId).name:'',d?'Usual: '+d.name:'',t.note].filter(Boolean).join(' · '))}</div></div><span class="stack" style="gap:4px;align-items:flex-end"><span class="pill plain">${plural(n,'job')} today</span>${(()=>{const w=(t.services||[]).map(svcStatus).filter(x=>x.d<=14).sort((a,b)=>a.d-b.d)[0];return w?`<span class="pill ${w.cls}">Service: ${esc(w.text)}</span>`:''})()}</span></div>`}).join('')+`</div>`;
   h+=`<h2 style="margin-top:24px">Locations <button class="btn sm" style="margin-left:auto" data-act="loc-new" data-v="yard">Add yard</button><button class="btn sm" data-act="loc-new" data-v="dump">Add dump</button></h2>`;
   if(!db.locations.length)h+=`<div class="card empty"><b>No locations</b>Add your yard or shop, and the dump sites you use.</div>`;
   else h+=`<div class="stack">`+db.locations.slice().sort((a,b)=>(a.kind===b.kind?0:a.kind==='yard'?-1:1)||a.name.localeCompare(b.name)).map(l=>{
@@ -464,7 +496,7 @@ function vFleet(){
     return `<div class="card row" data-act="loc-edit" data-id="${l.id}" style="cursor:pointer"><div class="spacer"><span class="pill ${l.kind==='yard'?'s-yard':'s-repair'}">${l.kind==='yard'?'Yard':'Dump'}</span> <b>${esc(l.name)}</b>${l.active===false?' <span class="pill plain">Inactive</span>':''}${l.id===db.settings.defaultDumpId?' <span class="pill plain">Default</span>':''}<div class="sm mute">${esc([l.address,l.kind==='dump'&&l.feePerTon?money(l.feePerTon)+'/ton':''].filter(Boolean).join(' · '))}</div></div>${l.kind==='yard'?`<span class="pill plain">${plural(n,'box')}</span>`:''}</div>`}).join('')+`</div>`;
   h+=`<h2 style="margin-top:24px">Drivers <button class="btn sm" style="margin-left:auto" data-act="driver-new">Add driver</button></h2>`;
   if(!db.drivers.length)h+=`<div class="card empty"><b>No drivers</b>Add the people who run the trucks.</div>`;
-  else h+=`<div class="stack">`+db.drivers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(d=>`<div class="card row" data-act="driver-edit" data-id="${d.id}" style="cursor:pointer"><div class="spacer"><b>${esc(d.name)}</b>${d.active===false?' <span class="pill plain">Inactive</span>':''}<div class="sm mute">${esc(d.phone||'')}</div></div>${d.phone?`<a class="btn sm" href="${telUrl(d.phone)}">Call</a>`:''}</div>`).join('')+`</div>`;
+  else h+=`<div class="stack">`+db.drivers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(d=>`<div class="card row" data-act="driver-edit" data-id="${d.id}" style="cursor:pointer"><div class="spacer"><b>${esc(d.name)}</b>${d.active===false?' <span class="pill plain">Inactive</span>':''}<div class="sm mute">${esc([d.phone,d.licClass?LICLBL[d.licClass]:''].filter(Boolean).join(' · '))}</div></div>${(()=>{const w=driverIssues(d).filter(x=>x.l!=='info')[0];return w?`<span class="pill ${w.l}">${w.l==='bad'?'License / card expired':'Renew soon'}</span>`:''})()}${d.phone?`<a class="btn sm" href="${telUrl(d.phone)}">Call</a>`:''}</div>`).join('')+`</div>`;
   return h;
 }
 
@@ -498,7 +530,7 @@ const opts=(items,sel,ph)=>(ph!=null?`<option value="">${esc(ph)}</option>`:'')+
 const head=(t)=>`<h3>${esc(t)}<button type="button" class="icon-btn x" data-act="sheet-close" aria-label="Close">✕</button></h3>`;
 
 function newJobDraft(over){
-  return Object.assign({id:'',type:'drop',date:ui.tab==='today'?ui.date:today(),window:'any',time:'',dumpId:'',customerId:'',newName:'',newPhone:'',address:'',boxId:'',newBoxId:'',size:'20',truckId:'',driverId:'',rentalDays:db.settings.rentalDays,note:''},over||{});
+  return Object.assign({id:'',type:'drop',date:ui.tab==='today'?ui.date:today(),window:'any',time:'',dumpId:'',customerId:'',newName:'',newPhone:'',address:'',boxId:'',newBoxId:'',size:'20',truckId:'',driverId:'',rentalDays:db.settings.rentalDays,note:'',material:'',placement:'',permit:'',callAhead:false,boards:false},over||{});
 }
 const optsRow=(name,items,sel)=>`<div class="opts">${items.map(([v,l])=>`<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"${String(v)===String(sel)?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
 const segRow=(name,items,sel)=>`<div class="seg">${items.map(([v,l])=>`<label><input type="radio" name="${name}" value="${esc(v)}"${String(v)===String(sel)?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
@@ -555,23 +587,30 @@ function jobForm(){
   if(d.type==='drop')boxes=pickField('boxId','yard','Dumpster',d.boxId,'Assign later')+`<div class="f"><span class="l">Size needed</span>${optsRow('size',[['','Any']].concat(SIZES.map(z=>[z,z+' yd'])),d.size)}</div>`;
   else if(d.type==='pickup')boxes=pickField('boxId','onsite','Dumpster to pick up',d.boxId,'Choose a dumpster on site');
   else boxes=pickField('boxId','onsite','Pick up (on site)',d.boxId,'Choose a dumpster on site')+pickField('newBoxId','yard','Drop off (from yard)',d.newBoxId,'Assign later');
-  const rentalField=d.type!=='pickup'?`<div class="f"><label for="j-days">Rental days</label>${stepper('rentalDays',d.rentalDays,1,365,'j-days')}</div>`:'';
+  const rentalField=d.type!=='pickup'?`<div class="f"><label for="j-days">Rental days</label>${stepper('rentalDays',d.rentalDays,1,365,'j-days')}<div class="chips" style="margin-top:6px">${dayOpts().map(n=>`<button type="button" class="chip${Number(d.rentalDays)===Number(n)?' on':''}" data-act="setfield" data-name="rentalDays" data-v="${n}">${n} days</button>`).join('')}</div></div>`:'';
+  const siteFields=d.type!=='pickup'?`<div class="f"><span class="l">What is going in</span>${optsRow('material',MATERIAL,d.material||'')}</div>
+    <div class="f"><span class="l">Where it goes</span>${optsRow('placement',PLACE,d.placement||'')}</div>
+    ${d.placement==='street'?`<div class="f"><span class="l">Street permit</span>${optsRow('permit',PERMIT,d.permit||'')}</div>`:''}`:'';
+  const accessFields=`<label class="chk"><input type="checkbox" name="callAhead"${d.callAhead?' checked':''}> Call customer before arriving</label>${d.type!=='pickup'?`<label class="chk"><input type="checkbox" name="boards"${d.boards?' checked':''}> Put boards under the box (protect surface)</label>`:''}`;
   openSheet(`${head(editing?'Edit job':'New job')}
   <form data-form="job" autocomplete="off">
     <div class="f"><span class="l">Type</span>${segRow('type',Object.entries(TYPE),d.type)}</div>
     <div class="f"><label for="j-date">Date</label><div class="chips" style="padding-bottom:6px">${dateChips}</div><input id="j-date" name="date" type="date" value="${esc(d.date)}" required></div>
-    <div class="f"><span class="l">Window</span>${segRow('window',Object.entries(WIN),d.window)}</div>
+    <div class="f"><span class="l">Arrival window</span>${optsRow('window',Object.entries(WIN),d.window)}</div>
     <div class="f"><label for="j-time">Exact time (optional)</label><input id="j-time" name="time" type="time" value="${esc(d.time)}"></div>
     ${recentCust().length&&!d.id?`<div class="f"><span class="l">Recent customers</span><div class="chips">${recentCust().map(c=>`<button type="button" class="chip${d.customerId===c.id?' on':''}" data-act="pick-cust" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>`:''}
     ${pickField('customerId','cust','Customer',d.customerId,'+ New customer')}
     ${d.customerId?'':`<div class="f2"><div class="f"><label for="j-nn">Name</label><input id="j-nn" name="newName" value="${esc(d.newName)}" placeholder="Customer name"></div><div class="f"><label for="j-np">Phone</label><input id="j-np" name="newPhone" type="tel" inputmode="tel" value="${esc(d.newPhone)}"></div></div>`}
     <div class="f"><label for="j-addr">Job address</label><input id="j-addr" name="address" value="${esc(d.address)}" placeholder="Street, city" required></div>
     ${boxes}
+    ${siteFields}
     <div class="f"><span class="l">Truck</span>${trucks.length?optsRow('truckId',[['','Unassigned']].concat(trucks),d.truckId):'<p class="hint">Add trucks in the Fleet tab.</p>'}</div>
     ${drivers.length?`<div class="f"><span class="l">Driver</span>${optsRow('driverId',[['','Unassigned']].concat(drivers),d.driverId)}</div>`:''}
     ${d.type!=='drop'&&dumps().length>1?`<div class="f"><span class="l">Dump site</span>${optsRow('dumpId',[['','Default']].concat(dumps().map(x=>[x.id,x.name])),d.dumpId||'')}</div>`:''}
     ${rentalField}
+    ${accessFields}
     <div class="f"><label for="j-note">Notes</label><textarea id="j-note" name="note" placeholder="Gate code, placement, permit...">${esc(d.note)}</textarea></div>
+    ${advHtml(jobAdvice(d,'form'))}
     <div class="actions"><button type="submit" class="btn primary">${editing?'Save job':'Schedule job'}</button></div>
   </form>`);
 }
@@ -596,7 +635,8 @@ function jobDetail(id){
   let acts='';
   if(j.status==='scheduled')acts=`<button class="btn primary" data-act="job-start" data-id="${j.id}">Start</button><button class="btn primary" data-act="job-done" data-id="${j.id}">Complete</button>`;
   else if(j.status==='enroute')acts=`<button class="btn primary" data-act="job-done" data-id="${j.id}">Complete</button>`;
-  if(j.status==='done'&&j.type!=='drop')acts+=`<button class="btn" data-act="dump-log" data-id="${j.id}">${j.dump?'Edit dump ticket':'Log dump ticket'}</button>`;
+  if(j.status==='done'&&j.type!=='drop')acts+=`<button class="btn" data-act="dump-log" data-id="${j.id}">${j.dump?'Edit weight ticket':'Log weight ticket'}</button>`;
+  if(j.status==='done')acts+=`<button class="btn" data-act="job-costs" data-id="${j.id}">${j.costs?'Edit job costs':'Job costs'}</button>`;
   if(j.status==='done')acts+=(j.invoiceId&&inv(j.invoiceId))?`<button class="btn primary" data-act="inv-open" data-id="${j.invoiceId}">View invoice</button>`:`<button class="btn primary" data-act="inv-from-job" data-id="${j.id}">Create invoice</button>`;
   if(isOpen(j))acts+=`<button class="btn" data-act="job-edit" data-id="${j.id}">Edit</button>`;
   if(j.status==='enroute'||j.status==='done'||j.status==='cancelled')acts+=`<button class="btn" data-act="job-reopen" data-id="${j.id}">${j.status==='cancelled'?'Restore':'Undo'}</button>`;
@@ -611,8 +651,13 @@ function jobDetail(id){
   <dt>Truck</dt><dd>${tr?esc(tr.name):'Unassigned'}${dr?' · '+esc(dr.name):''}</dd>
   ${j.type!=='pickup'?`<dt>Rental</dt><dd>${plural(j.rentalDays||db.settings.rentalDays,'day')}</dd>`:''}
   ${j.dump?`<dt>Dump</dt><dd>${esc(j.dump.siteName||'')} · ${esc(j.dump.tons)} tons${j.dump.ticket?' · #'+esc(j.dump.ticket):''}<br><span class="mute sm">Cost ${money(j.dump.fee)}</span></dd>`:''}
+  ${siteLine(j)?`<dt>Site</dt><dd>${esc(siteLine(j))}</dd>`:''}
+  ${(j.callAhead||j.boards)?`<dt>Instructions</dt><dd>${esc([j.callAhead?'Call before arriving':'',j.boards?'Boards under the box':''].filter(Boolean).join(' · '))}</dd>`:''}
   ${j.note?`<dt>Notes</dt><dd>${esc(j.note)}</dd>`:''}</dl>
-  ${txt}<div class="actions">${acts}</div>`);
+  ${advHtml(j.status==='done'?doneAdvice(j):isOpen(j)?jobAdvice(j):[])}
+  ${txt}<div class="actions">${acts}</div>
+  ${j.status==='done'?moneyBlock(j):''}${photosHtml(j)}`);
+  hydratePhotos();
 }
 
 function simpleSheet(title,form,extra){openSheet(`${head(title)}<form data-form="${form.name}" autocomplete="off">${form.html}${extra||''}</form>`)}
@@ -629,7 +674,9 @@ function boxSheet(id,over){
     <div class="f"><span class="l">Status</span>${optsRow('status',stOpts,b.status)}</div>
     ${yards().length>1?`<div class="f"><span class="l">Stored at</span>${optsRow('yardId',yards().map(y=>[y.id,y.name]),b.yardId&&loc(b.yardId)?b.yardId:boxYard(b))}</div>`:''}
     ${r?`<p class="sm mute" style="margin-top:-4px">At ${esc(b.rental.address)} with ${esc(who(b.rental))} since ${esc(shortDay(b.rental.since))}. ${esc(r.text)}. Switching status to yard or repair clears the rental.</p>`:''}
-    <div class="f"><label for="b-n">Notes</label><textarea id="b-n" name="note" placeholder="Condition, door type, hooks...">${esc(b.note||'')}</textarea></div>
+    <div class="f"><span class="l">Condition</span>${optsRow('cond',COND,b.cond||'')}</div>
+    <div class="f"><span class="l">Door type</span>${optsRow('door',DOOR,b.door||'')}</div>
+    <div class="f"><label for="b-n">Notes</label><textarea id="b-n" name="note" placeholder="Hooks, dents, anything to remember...">${esc(b.note||'')}</textarea></div>
     <div class="actions"><button class="btn primary" type="submit">Save</button></div>`},
     id?`<div class="actions" style="margin-top:10px">${b.status==='yard'?`<button type="button" class="btn" data-act="box-out" data-id="${id}">Out with a customer</button>`:''}${b.status==='onsite'&&!db.jobs.some(j=>isOpen(j)&&j.boxId===b.id)?`<button type="button" class="btn" data-act="box-pickup" data-id="${id}">Schedule pickup</button>`:''}<button type="button" class="btn danger" data-act="box-delete" data-id="${id}">Delete</button></div>`:'');
 }
@@ -651,6 +698,9 @@ function truckSheet(id){
   simpleSheet(id?'Edit truck':'New truck',{name:'truck',html:`<input type="hidden" name="id" value="${esc(id||'')}">
     <div class="f"><label for="t-n">Name</label><input id="t-n" name="name" value="${esc(t.name)}" placeholder="Truck 1" required></div>
     <div class="f"><label for="t-p">Plate</label><input id="t-p" name="plate" value="${esc(t.plate||'')}"></div>
+    <div class="f"><span class="l">Truck type</span>${optsRow('kind',TRUCKKIND,t.kind||'')}</div>
+    <div class="f2"><div class="f"><label for="t-g">Weight rating, GVWR (lbs)</label><input id="t-g" name="gvwr" type="number" inputmode="numeric" min="0" step="100" value="${esc(t.gvwr||'')}" placeholder="optional"></div>
+    <div class="f"><label for="t-d">Year / make / model</label><input id="t-d" name="details" value="${esc(t.details||'')}" placeholder="optional"></div></div>
     ${yards().length>1?`<div class="f"><span class="l">Home yard</span>${optsRow('homeId',[['','Default']].concat(yards().map(y=>[y.id,y.name])),t.homeId||'')}</div>`:''}
     <div class="f"><span class="l">Usual driver</span>${optsRow('driverId',[['','None']].concat(db.drivers.map(d=>[d.id,d.name])),t.driverId||'')}</div>
     <div class="f"><label for="t-no">Notes</label><textarea id="t-no" name="note" placeholder="Hoist type, capacity, service due...">${esc(t.note||'')}</textarea></div>
@@ -665,6 +715,10 @@ function driverSheet(id){
   simpleSheet(id?'Edit driver':'New driver',{name:'driver',html:`<input type="hidden" name="id" value="${esc(id||'')}">
     <div class="f"><label for="d-n">Name</label><input id="d-n" name="name" value="${esc(d.name)}" required></div>
     <div class="f"><label for="d-p">Phone</label><input id="d-p" name="phone" type="tel" inputmode="tel" value="${esc(d.phone||'')}"></div>
+    <div class="f"><span class="l">License</span>${optsRow('licClass',LIC,d.licClass||'')}</div>
+    <div class="f2"><div class="f"><label for="d-le">License expires</label><input id="d-le" name="licExp" type="date" value="${esc(d.licExp||'')}"></div>
+    <div class="f"><label for="d-me">Medical card expires</label><input id="d-me" name="medExp" type="date" value="${esc(d.medExp||'')}"></div></div>
+    <p class="hint" style="margin:-4px 0 12px">Optional records for reminders. Do not enter license numbers. Nothing here blocks scheduling.</p>
     <label class="chk"><input type="checkbox" name="active"${d.active!==false?' checked':''}> Active</label>
     <div class="actions"><button class="btn primary" type="submit">Save</button></div>`},
     id?`<div class="actions" style="margin-top:10px"><button type="button" class="btn danger" data-act="driver-delete" data-id="${id}">Delete</button></div>`:'');
@@ -682,13 +736,27 @@ function settingsSheet(){
     <div class="f2"><div class="f"><label for="s-x">Extra day fee</label><input id="s-x" name="extraDayFee" type="number" inputmode="decimal" min="0" step="1" value="${esc(db.settings.extraDayFee)}"></div>
     <div class="f"><label for="s-t">Sales tax %</label><input id="s-t" name="taxRate" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(db.settings.taxRate)}"></div></div>
     <div class="f"><label for="s-due">Invoice due after (days)</label><input id="s-due" name="dueDays" type="number" inputmode="numeric" min="0" max="120" value="${esc(db.settings.dueDays)}"></div>
+    <h2>Box sizes</h2><p class="sm mute" style="margin-top:0">Sizes you rent out. Tap ✕ to remove one that no dumpster uses.</p>
+    <div class="chips" style="flex-wrap:wrap;overflow:visible;margin-bottom:8px">${SIZES.map(z=>`<span class="chip">${z} yd${db.boxes.some(b=>b.size===z)?'':` <button type="button" data-act="size-del" data-v="${z}" aria-label="Remove ${z} yard" style="border:0;background:none;font-weight:800;cursor:pointer;padding:0 0 0 6px">✕</button>`}</span>`).join('')}</div>
+    <div class="f2"><div class="f"><label for="s-ns">Add a size (yards)</label><input id="s-ns" name="newsize" type="number" inputmode="numeric" min="1" max="100" placeholder="e.g. 12"></div><div class="f" style="justify-content:end"><button type="button" class="btn" data-act="size-add">Add size</button></div></div>
+    <h2>Weight and disposal</h2><p class="sm mute" style="margin-top:0">Tons included in the base price. Placeholders, set your own.</p>
+    <div class="f2" style="grid-template-columns:repeat(3,1fr)">${SIZES.map(z=>`<div class="f"><label for="s-i${z}">${z} yd (tons)</label><input id="s-i${z}" name="inc${z}" type="number" inputmode="decimal" min="0" step="0.1" value="${esc((db.settings.included||{})[z]||0)}"></div>`).join('')}</div>
+    <div class="f"><label for="s-or">Overweight rate ($ per ton over)</label><input id="s-or" name="overRate" type="number" inputmode="decimal" min="0" step="1" value="${esc(db.settings.overRate||0)}"><span class="hint">Leave 0 to use the dump site rate.</span></div>
+    <div class="f"><span class="l">Disposal on invoices</span>${optsRow('disposalMode',[['all','All tons at dump rate'],['over','Overweight only'],['none','Not on invoice']],db.settings.disposalMode||'all')}</div>
+    <h2>Quick picks</h2>
+    <div class="f"><label for="s-do">Rental length chips (days, comma separated)</label><input id="s-do" name="dayOpts" value="${esc(dayOpts().join(', '))}"></div>
+    <div class="f"><label for="s-ex">Extra charges (one per line: name, amount)</label><textarea id="s-ex" name="extras" rows="6">${esc(extraList().map(x=>x.label+', '+(Number(x.rate)||0)).join('\n'))}</textarea><span class="hint">These show as one-tap chips on invoices. Use a negative amount for a discount.</span></div>
+    <h2>Typical job costs</h2><p class="sm mute" style="margin-top:0">Pre-fills the Job costs form so profit per job is quick to track.</p>
+    <div class="f2" style="grid-template-columns:repeat(3,1fr)"><div class="f"><label for="s-jf">Fuel ($)</label><input id="s-jf" name="jcFuel" type="number" inputmode="decimal" min="0" step="1" value="${esc((db.settings.jobCost||{}).fuel||0)}"></div><div class="f"><label for="s-jl">Labor ($)</label><input id="s-jl" name="jcLabor" type="number" inputmode="decimal" min="0" step="1" value="${esc((db.settings.jobCost||{}).labor||0)}"></div><div class="f"><label for="s-jo">Other ($)</label><input id="s-jo" name="jcOther" type="number" inputmode="decimal" min="0" step="1" value="${esc((db.settings.jobCost||{}).other||0)}"></div></div>
     <h2>Text messages</h2><p class="sm mute" style="margin-top:0">One-tap texts open in Messages for you to send. Placeholders: {name} {business} {type} {date} {window} {address} {due} {over} {fee} {num} {total}</p>
     ${[['confirm','Confirm a job'],['ontheway','On my way'],['remind','Pickup reminder'],['overdue','Overdue'],['pay','Payment reminder']].map(([k,l])=>`<div class="f"><label for="tp-${k}">${l}</label><textarea id="tp-${k}" name="tpl_${k}">${esc(tpl(k))}</textarea></div>`).join('')}
     <div class="actions"><button class="btn primary" type="submit">Save settings</button></div>`},
     `<h2>Assets</h2><div class="actions"><button type="button" class="btn" data-act="wiz">Bulk add dumpsters, trucks, drivers</button></div>
+    <h2>Compliance and records</h2><p class="sm mute" style="margin-top:0">Business numbers, insurance and reminders. Nothing here blocks scheduling.</p>
+    <div class="actions"><button type="button" class="btn" data-act="comp">Compliance profile</button><button type="button" class="btn" data-act="adv">Heads-up list</button></div>
     <h2>Backup</h2>
-    <p class="sm mute" style="margin-top:0">Data lives only on this phone. ${lb?'Last backup: '+esc(shortDay(lb))+'.':'No backup yet.'} Export after big changes and save the file to iCloud Drive or email it to yourself.</p>
-    <div class="actions"><button type="button" class="btn" data-act="export">Export backup</button><button type="button" class="btn" data-act="import">Import backup</button></div>
+    <p class="sm mute" style="margin-top:0">Data lives only on this phone. ${lb?'Last backup: '+esc(shortDay(lb))+'.':'No backup yet.'} Export after big changes and save the file to iCloud Drive or email it to yourself. Job photos are stored separately on this phone (${plural(db.jobs.reduce((n,j)=>n+(j.photos||[]).length,0),'photo')}) and only go into <b>Backup with photos</b>, which can be a large file.</p>
+    <div class="actions"><button type="button" class="btn" data-act="export">Export backup</button><button type="button" class="btn" data-act="export-photos">Backup with photos</button><button type="button" class="btn" data-act="import">Import backup</button></div>
     <h2>Data</h2>
     <div class="actions"><button type="button" class="btn" data-act="sample">Load sample data</button><button type="button" class="btn danger" data-act="erase">Erase everything</button></div>`);
 }
@@ -731,7 +799,11 @@ function invoiceFromJob(j){
       if(extra>0&&s.extraDayFee)lines.push({desc:'Extra rental days ('+extra+' over '+sn.rental.days+'-day term)',qty:extra,rate:s.extraDayFee});
     }
   }
-  if(j.dump&&Number(j.dump.tons)>0)lines.push({desc:'Disposal ('+j.dump.tons+' tons'+(j.dump.siteName?', '+j.dump.siteName:'')+')',qty:Number(j.dump.tons),rate:Number(j.dump.rate)||0});
+  if(j.dump&&Number(j.dump.tons)>0){
+    const mode=s.disposalMode||'all';
+    if(mode==='all')lines.push({desc:'Disposal ('+j.dump.tons+' tons'+(j.dump.siteName?', '+j.dump.siteName:'')+')',qty:Number(j.dump.tons),rate:Number(j.dump.rate)||0});
+    else if(mode==='over'){const o=overInfo(j,Number(j.dump.tons));if(o.over>0&&o.rate>0)lines.push({desc:'Overweight ('+o.over+' tons over '+o.included+' included)',qty:o.over,rate:o.rate})}
+  }
   if(!lines.length)lines.push({desc:'Dumpster service',qty:1,rate:0});
   return lines;
 }
@@ -746,7 +818,7 @@ function invoiceSheet(id,fromJobId){
 }
 function invoiceForm(){
   const d=ui.draft;ui.sheet='invoice';
-  const quick=['Disposal fee','Overweight fee','Delivery fee','Permit','Mattress / tire fee','Discount'];
+  const quick=extraList();
   openSheet(`${head(d.id?'Invoice #'+d.number:'New invoice')}
   <form data-form="invoice" autocomplete="off">
     <div class="f"><label for="i-w">Bill to</label><input id="i-w" name="who" value="${esc(d.who)}" required></div>
@@ -758,10 +830,10 @@ function invoiceForm(){
       <div class="f2" style="align-items:end"><div class="f" style="margin:0"><label for="lq${k}">Qty</label><input id="lq${k}" name="lq${k}" type="number" inputmode="decimal" step="any" value="${esc(l.qty)}"></div>
       <div class="f" style="margin:0"><label for="lr${k}">Rate ($)</label><input id="lr${k}" name="lr${k}" type="number" inputmode="decimal" step="any" value="${esc(l.rate)}"></div></div>
       <div style="margin-top:8px;text-align:right"><button type="button" class="btn sm danger" data-act="inv-del" data-v="${k}">Remove</button></div></div>`).join('')}
-    <div class="chips" style="margin-bottom:10px"><button type="button" class="chip" data-act="inv-add">+ Blank line</button>${quick.map(q=>`<button type="button" class="chip" data-act="inv-quick" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div class="chips" style="margin-bottom:10px"><button type="button" class="chip" data-act="inv-add">+ Blank line</button>${quick.map((q,k)=>`<button type="button" class="chip" data-act="inv-quick" data-v="${k}">${esc(q.label)}${Number(q.rate)?' '+esc(money(q.rate)):''}</button>`).join('')}</div>
     <div class="card" id="inv-tot"></div>
     <div class="f" style="margin-top:12px"><span class="l">Status</span>${segRow('status',[['unpaid','Unpaid'],['paid','Paid']],d.status)}</div>
-    ${d.status==='paid'?`<div class="f"><span class="l">Paid by</span>${optsRow('method',[['cash','Cash'],['check','Check'],['card','Card'],['other','Other']],d.method)}</div>`:''}
+    ${d.status==='paid'?`<div class="f"><span class="l">Paid by</span>${optsRow('method',PAY,d.method)}</div>`:''}
     <div class="f"><label for="i-n">Notes on invoice</label><textarea id="i-n" name="note" placeholder="Thank you for your business">${esc(d.note)}</textarea></div>
     <div class="actions"><button class="btn primary" type="submit">Save invoice</button></div>
     <div class="actions" style="margin-top:8px"><button type="button" class="btn" data-act="inv-share">Share</button><button type="button" class="btn" data-act="inv-print">Print / PDF</button>${(d.status!=='paid'&&d.id&&(cust(d.customerId)||{}).phone)?`<a class="btn" href="${smsUrl(cust(d.customerId).phone,fillTpl(tpl('pay'),{name:d.who,business:db.settings.business,num:d.number,total:money(invTotals(d).total)}))}">Text reminder</a>`:''}${d.id?`<button type="button" class="btn danger" data-act="inv-delete" data-id="${d.id}">Delete</button>`:''}</div>
@@ -878,6 +950,7 @@ function dumpSheet(id){
     ${ds.length?`<div class="f"><span class="l">Dump site</span>${optsRow('siteId',ds.map(x=>[x.id,x.name+(x.feePerTon?' · '+money(x.feePerTon)+'/ton':'')]),t.siteId)}</div>`:'<p class="hint" style="margin-bottom:12px">No dump sites yet. Add one in Fleet, Locations, to price by weight.</p>'}
     <div class="f2"><div class="f"><label for="d-t">Weight (tons)</label><input id="d-t" name="tons" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(t.tons)}" required></div>
     <div class="f"><label for="d-k">Ticket #</label><input id="d-k" name="ticket" value="${esc(t.ticket||'')}"></div></div>
+    <p class="hint" style="margin:-4px 0 12px">Tip: take a photo of the ticket from the job screen (Photos, + Ticket) so the weight is on file.</p>
     <div class="card" id="dump-cost"></div>
     <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">Save ticket</button></div>
   </form>`);
@@ -886,7 +959,9 @@ function dumpSheet(id){
 function dumpCostUi(){
   const f=document.querySelector('form[data-form="dump"]'),el=$('#dump-cost');if(!f||!el)return;
   const v=readForm(f),site=loc(v.siteId),tons=Number(v.tons)||0,rate=site?Number(site.feePerTon)||0:0;
-  el.innerHTML=`<div class="tot"><span>${tons} tons × ${money(rate)}</span><span><b>${money(Math.round(tons*rate*100)/100)}</b></span></div><div class="mute sm">Your dump cost. The invoice line for this uses the same rate; edit it there to mark it up.</div>`;
+  el.innerHTML=`<div class="tot"><span>${tons} tons × ${money(rate)}</span><span><b>${money(Math.round(tons*rate*100)/100)}</b></span></div><div class="mute sm">Your dump cost.</div>${(()=>{const j=job(ui.draft.jobId),o=j?overInfo(j,tons,site):null;if(!o)return '';
+    if(!o.included)return `<div class="adv-i warn"><b>No included tons set for ${o.size||'this'} yd</b><br><span class="sm mute">Set it in Settings, Weight and disposal, so overweight can be figured.</span></div>`;
+    return o.over>0?`<div class="adv-i warn"><b>${o.over} tons over the ${o.included} included</b><br><span class="sm mute">${o.rate?'Overweight charge: '+money(Math.round(o.over*o.rate*100)/100)+' at '+money(o.rate)+'/ton.':'No overweight rate set (Settings), so none will be billed.'}</span></div>`:`<div class="adv-i"><b>Within the ${o.included} tons included</b></div>`})()}`;
 }
 function saveDump(f){
   const v=readForm(f),j=job(ui.draft.jobId);if(!j)return;
@@ -894,6 +969,254 @@ function saveDump(f){
   const site=loc(v.siteId),rate=site?Number(site.feePerTon)||0:0;
   j.dump={siteId:v.siteId||'',siteName:site?site.name:'',tons,ticket:(v.ticket||'').trim(),rate,fee:Math.round(tons*rate*100)/100,date:j.doneDate||today()};
   save();closeSheet();render();toast('Dump ticket saved');
+}
+
+
+/* ---------- granular settings helpers ---------- */
+function applyQuickSettings(v){
+  const s=db.settings;
+  s.included=Object.assign({},s.included);
+  SIZES.forEach(z=>{if(v['inc'+z]!=null)s.included[z]=Math.max(0,Number(v['inc'+z])||0)});
+  if(v.overRate!=null)s.overRate=Math.max(0,Number(v.overRate)||0);
+  if(v.disposalMode)s.disposalMode=v.disposalMode;
+  if(v.dayOpts!=null){const a=String(v.dayOpts).split(/[,\s]+/).map(Number).filter(n=>n>0&&n<=365).filter((x,i,r)=>r.indexOf(x)===i).sort((x,y)=>x-y);s.dayOpts=a.length?a:[3,7,10,14,30]}
+  if(v.extras!=null){s.extras=String(v.extras).split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(.*?)[,\t ]+(-?\d+(?:\.\d+)?)\s*$/);return m&&m[1].trim()?{label:m[1].trim().replace(/[,\s]+$/,''),rate:Number(m[2])}:{label:l,rate:0}})}
+  if(v.jcFuel!=null)s.jobCost={fuel:Number(v.jcFuel)||0,labor:Number(v.jcLabor)||0,other:Number(v.jcOther)||0};
+}
+function applySettingsForm(v){
+  const s=db.settings;
+  s.business=(v.business||'').trim()||'Vegas Dumpsters';
+  s.rentalDays=Math.max(1,Number(v.rentalDays)||7);
+  s.phone=(v.phone||'').trim();s.address=(v.address||'').trim();
+  SIZES.forEach(z=>{if(v['price'+z]!=null)s.prices[z]=Number(v['price'+z])||0});
+  s.templates=Object.assign({},s.templates);['confirm','ontheway','remind','overdue','pay'].forEach(k=>{if(v['tpl_'+k]&&v['tpl_'+k].trim())s.templates[k]=v['tpl_'+k].trim()});
+  s.extraDayFee=Number(v.extraDayFee)||0;s.taxRate=Number(v.taxRate)||0;s.dueDays=Math.max(0,Number(v.dueDays)||0);
+  applyQuickSettings(v);
+}
+
+/* ---------- job helpers: size, site, weight, money ---------- */
+function jobSize(j){
+  const b=box(j.type==='swap'?j.newBoxId:j.boxId);
+  if(j.type==='pickup'||j.type==='swap'){const o=box(j.boxId);if(j.type==='pickup'&&o)return o.size}
+  return b?b.size:(Number(j.size)||0);
+}
+function siteLine(j){
+  const a=[MATLBL[j.material],PLACELBL[j.placement]].filter(x=>x&&x!=='Not set');
+  if(j.placement==='street'&&j.permit)a.push('permit: '+PERMITLBL[j.permit].toLowerCase());
+  return a.join(' · ');
+}
+function overInfo(j,tons,site){
+  const s=db.settings;
+  const bx=box(j.type==='swap'||j.type==='pickup'?j.boxId:j.boxId)||box(j.newBoxId);
+  const size=bx?bx.size:jobSize(j);
+  const included=Number((s.included||{})[size])||0;
+  const over=included>0?Math.max(0,Math.round((tons-included)*100)/100):0;
+  const sr=site||loc((j.dump||{}).siteId)||null;
+  const rate=Number(s.overRate)||(j.dump&&Number(j.dump.rate))||(sr?Number(sr.feePerTon)||0:0)||0;
+  return {size,included,over,rate};
+}
+function jobMoney(j){
+  const i=j.invoiceId&&inv(j.invoiceId);
+  let rev=null;if(i){const n=Math.max(1,(i.jobIds||[]).length);rev=invTotals(i).sub/n}
+  const dump=j.dump?Number(j.dump.fee)||0:0,c=j.costs||{};
+  const oth=(Number(c.fuel)||0)+(Number(c.labor)||0)+(Number(c.other)||0);
+  return {rev,dump,oth,profit:rev==null?null:rev-dump-oth};
+}
+function moneyBlock(j){
+  const m=jobMoney(j);
+  return `<h2>Job money</h2><div class="card">
+    <div class="tot"><span>Billed (before tax)</span><span>${m.rev==null?'not invoiced':money(m.rev)}</span></div>
+    <div class="tot"><span>Dump / disposal</span><span>${j.dump?'−'+money(m.dump):'no ticket'}</span></div>
+    <div class="tot"><span>Fuel, labor, other</span><span>${j.costs?'−'+money(m.oth):'not entered'}</span></div>
+    <div class="tot big"><span>Est. profit</span><span style="color:${m.profit==null?'var(--mute)':m.profit<0?'var(--bad)':'var(--good)'}">${m.profit==null?'-':money(m.profit)}</span></div>
+    ${(m.rev==null||!j.costs||(!j.dump&&j.type!=='drop'))?`<p class="hint" style="margin:8px 0 0">Not final: ${[m.rev==null?'create the invoice':'',!j.costs?'enter job costs':'',(!j.dump&&j.type!=='drop')?'log the weight ticket':''].filter(Boolean).join(', ')}.</p>`:''}</div>`;
+}
+function profitCard(done,byType){
+  let rev=0,dump=0,oth=0,unb=0,nocost=0;
+  done.forEach(j=>{const m=jobMoney(j);if(m.rev==null)unb++;else rev+=m.rev;dump+=m.dump;oth+=m.oth;if(!j.costs)nocost++});
+  const profit=rev-dump-oth;
+  return `<div class="card"><div class="tot"><span>Billed (before tax)</span><span>${money(rev)}</span></div><div class="tot"><span>Dump / disposal</span><span>−${money(dump)}</span></div><div class="tot"><span>Fuel, labor, other</span><span>−${money(oth)}</span></div><div class="tot big"><span>Est. profit</span><span style="color:${profit<0?'var(--bad)':'var(--good)'}">${money(profit)}</span></div>
+  <p class="sm mute" style="margin:8px 0 0">${byType.drop} drops, ${byType.pickup} pickups, ${byType.swap} swaps in this period.</p>
+  ${unb?`<div class="adv-i warn"><b>${plural(unb,'completed job')} not invoiced</b><br><span class="sm mute">Not counted in billed revenue, so profit looks lower than it is.</span></div>`:''}
+  ${nocost?`<div class="adv-i"><b>${plural(nocost,'job')} with no costs entered</b><br><span class="sm mute">Open a job and tap Job costs. Until then fuel and labor count as $0, so profit looks higher than it is.</span></div>`:''}</div>`;
+}
+function costSheet(id){
+  const j=job(id);if(!j)return;
+  const c=j.costs||Object.assign({note:''},db.settings.jobCost||{});
+  ui.draft={jobId:id};ui.sheet='costs';
+  openSheet(`${head('Job costs')}
+  <form data-form="costs" autocomplete="off">
+    <p class="hint" style="margin-bottom:12px">${esc(jobWho(j))} · ${esc(TYPE[j.type])} · ${esc(shortDay(j.doneDate||j.date))}</p>
+    <div class="f2" style="grid-template-columns:repeat(3,1fr)"><div class="f"><label for="k-f">Fuel ($)</label><input id="k-f" name="fuel" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(c.fuel||0)}"></div>
+    <div class="f"><label for="k-l">Labor ($)</label><input id="k-l" name="labor" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(c.labor||0)}"></div>
+    <div class="f"><label for="k-o">Other ($)</label><input id="k-o" name="other" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(c.other||0)}"></div></div>
+    <div class="f"><label for="k-n">Note</label><input id="k-n" name="note" value="${esc(c.note||'')}" placeholder="optional"></div>
+    <div class="card" id="cost-sum"></div>
+    <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">Save costs</button></div>
+  </form>`);
+  costsUi();
+}
+function costsUi(){
+  const f=document.querySelector('form[data-form="costs"]'),el=$('#cost-sum');if(!f||!el)return;
+  const v=readForm(f),j=job(ui.draft.jobId);if(!j)return;
+  const m=jobMoney(j),oth=(Number(v.fuel)||0)+(Number(v.labor)||0)+(Number(v.other)||0),profit=m.rev==null?null:m.rev-m.dump-oth;
+  el.innerHTML=`<div class="tot"><span>Billed (before tax)</span><span>${m.rev==null?'not invoiced':money(m.rev)}</span></div><div class="tot"><span>Dump / disposal</span><span>−${money(m.dump)}</span></div><div class="tot"><span>Fuel, labor, other</span><span>−${money(oth)}</span></div><div class="tot big"><span>Est. profit</span><span>${profit==null?'-':money(profit)}</span></div>`;
+}
+
+/* ---------- heads-up (soft advisories, never block) ---------- */
+const advHtml=l=>l&&l.length?l.map(a=>`<div class="adv-i ${a.l}"><b>${esc(a.t)}</b>${a.d?`<br><span class="sm mute">${esc(a.d)}</span>`:''}</div>`).join(''):'';
+function dateAdv(str,label,who){
+  if(!str)return null;const d=diff(str,today());
+  if(d<0)return {l:'bad',t:who+': '+label+' expired '+shortDay(str),d:plural(-d,'day')+' past due. Update the record once renewed.'};
+  if(d<=30)return {l:'warn',t:who+': '+label+' expires '+shortDay(str),d:'In '+plural(d,'day')+'.'};
+  return null;
+}
+function driverIssues(d){
+  const o=[],nm=d.name,cdl=d.licClass==='a'||d.licClass==='b';
+  if(!d.licClass)o.push({l:'info',t:nm+': license class not set',d:'Record No CDL, CDL B or CDL A so the right reminders apply.'});
+  const a=dateAdv(d.licExp,'license',nm);if(a)o.push(a);else if(d.licClass&&!d.licExp)o.push({l:'info',t:nm+': license expiry not entered'});
+  if(cdl){const m=dateAdv(d.medExp,'medical card',nm);if(m)o.push(m);else if(!d.medExp)o.push({l:'info',t:nm+': medical card expiry not entered',d:'CDL drivers usually need a current medical card. Confirm the rule.'})}
+  return o;
+}
+function truckOverdue(t){return (t.services||[]).filter(sv=>svcStatus(sv).d<0)}
+function truckIssues(t){
+  const o=[],names=(t.services||[]).map(x=>String(x.label).toLowerCase()),has=re=>names.some(n=>re.test(n));
+  const od=truckOverdue(t);
+  if(od.length)o.push({l:'warn',t:t.name+': '+od.map(x=>x.label).join(', ')+' overdue',d:'Past due service or paperwork on an active truck.'});
+  const miss=[];if(!has(/regist/))miss.push('registration');if(!has(/insur/))miss.push('insurance');if(!has(/inspect|dot/))miss.push('inspection');
+  if(miss.length)o.push({l:'info',t:t.name+': '+miss.join(', ')+' not tracked',d:'Add them under Service reminders so renewal dates are not missed.'});
+  if(!t.gvwr)o.push({l:'info',t:t.name+': weight rating (GVWR) not entered',d:'Weight class can decide whether a CDL, DOT number or extra rules apply. To be confirmed against Ohio rules.'});
+  return o;
+}
+function jobAdvice(j,brief){
+  const o=[],tr=truck(j.truckId),dr=driver(j.driverId),size=jobSize(j),soon=j.date&&j.date<=addDays(today(),1);
+  if(j.type!=='pickup'){
+    if(j.placement==='street'&&j.permit!=='have'&&j.permit!=='na')o.push({l:'warn',t:'Street placement: permit '+(j.permit==='need'?'still needed':'not confirmed'),d:'Putting a dumpster on a public street may need a permit. Confirm before delivery.'});
+    if(j.material==='heavy'&&size>=20)o.push({l:'warn',t:'Heavy material in a '+size+' yd box',d:'Concrete, dirt and brick get overweight fast. Many haulers use smaller boxes or limit the fill. Check weight limits.'});
+  }
+  if(soon&&brief!=='form'){
+    if(!j.truckId)o.push({l:'info',t:'No truck assigned yet'});
+    else if(!j.driverId&&db.drivers.length)o.push({l:'info',t:'No driver assigned yet'});
+  }
+  if(!brief||brief==='form'){
+    if(tr&&truckOverdue(tr).length)o.push({l:'warn',t:tr.name+': '+truckOverdue(tr).map(x=>x.label).join(', ')+' overdue',d:'Service or paperwork past due on the assigned truck.'});
+    if(dr)driverIssues(dr).filter(x=>x.l!=='info').forEach(x=>o.push(x));
+  }
+  return o;
+}
+function doneAdvice(j){
+  const o=[],ph=j.photos||[];
+  if((j.type==='drop'||j.type==='swap')&&!ph.some(p=>p.kind==='place'))o.push({l:'info',t:'No placement photo',d:'A photo of where the box was set protects you in damage or placement disputes.'});
+  if((j.type==='pickup'||j.type==='swap')&&!j.dump)o.push({l:'info',t:'No weight ticket logged',d:'Log the ticket so dump cost and any overweight charge are right.'});
+  if(j.dump&&!ph.some(p=>p.kind==='ticket'))o.push({l:'info',t:'No photo of the weight ticket'});
+  if(!j.invoiceId||!inv(j.invoiceId))o.push({l:'info',t:'Not invoiced yet'});
+  else if(j.dump){const oi=overInfo(j,Number(j.dump.tons)||0);const i=inv(j.invoiceId);if(oi.over>0&&oi.rate>0&&!i.lines.some(l=>/overweight/i.test(l.desc)))o.push({l:'warn',t:'Over the included weight by '+oi.over+' tons',d:'The invoice has no overweight line. Add the Overweight charge if it applies.'})}
+  return o;
+}
+function advisories(){
+  const o=[],c=db.settings.comp||{},t=today();
+  if(!c.reviewed)o.push({l:'info',t:'Ohio commercial transport rules not added yet',d:'Registration, CDL, DOT number, insurance, permits and weight rules will be added after review. Until then everything here is a reminder only.',go:['comp']});
+  if(!c.usdot)o.push({l:'info',t:'USDOT number not entered',d:'Whether one is required depends on the trucks and operation. To be confirmed.',go:['comp']});
+  if(!c.insExp)o.push({l:'warn',t:'Business insurance not recorded',d:'Enter the carrier and expiry date so renewals are not missed.',go:['comp']});
+  else{const a=dateAdv(c.insExp,'policy','Business insurance');if(a)o.push(Object.assign(a,{go:['comp']}))}
+  db.trucks.filter(x=>x.active!==false).forEach(tr=>truckIssues(tr).forEach(a=>o.push(Object.assign(a,{go:['truck-edit',tr.id]}))));
+  db.drivers.filter(x=>x.active!==false).forEach(d=>driverIssues(d).forEach(a=>o.push(Object.assign(a,{go:['driver-edit',d.id]}))));
+  db.boxes.filter(b=>b.cond==='dmg'&&b.status==='yard').forEach(b=>o.push({l:'warn',t:'Box '+b.label+' is marked damaged but shows in the yard',d:'Set it to Needs repair so it is not assigned.',go:['box-edit',b.id]}));
+  db.jobs.filter(j=>isOpen(j)&&j.date>=t&&j.date<=addDays(t,2)).forEach(j=>jobAdvice(j,true).forEach(a=>o.push(Object.assign({},a,{t:jobWho(j)+' ('+dayLabel(j.date)+'): '+a.t,go:['job-open',j.id]}))));
+  const recent=db.jobs.filter(j=>j.status==='done'&&(j.doneDate||'')>=addDays(t,-14));
+  const grp=(arr,title,d,l)=>{if(arr.length)o.push({l:l||'info',t:plural(arr.length,'completed job')+' '+title,d,go:['job-open',arr[0].id]})};
+  grp(recent.filter(j=>(j.type==='drop'||j.type==='swap')&&!(j.photos||[]).some(p=>p.kind==='place')),'without a placement photo','Last 14 days. Photos help in damage or placement disputes.');
+  grp(recent.filter(j=>(j.type==='pickup'||j.type==='swap')&&!j.dump),'without a weight ticket','Last 14 days. Needed for dump cost and overweight.');
+  grp(recent.filter(j=>!j.invoiceId||!inv(j.invoiceId)),'not invoiced','Last 14 days.');
+  grp(recent.filter(j=>j.invoiceId&&inv(j.invoiceId)&&j.dump&&(()=>{const x=overInfo(j,Number(j.dump.tons)||0);return x.over>0&&x.rate>0&&!inv(j.invoiceId).lines.some(l=>/overweight/i.test(l.desc))})()),'over weight with no overweight charge','Check whether to bill it.','warn');
+  const rank={bad:0,warn:1,info:2};
+  return o.sort((a,b)=>rank[a.l]-rank[b.l]);
+}
+function advSheet(){
+  const list=advisories();ui.sheet='adv';
+  openSheet(`${head('Heads-up')}
+  <p class="hint" style="margin:-4px 0 12px">Reminders only. Nothing here blocks scheduling or completing a job.</p>
+  ${list.length?`<div class="stack">${list.map(a=>`<button type="button" class="alert ${a.l==='bad'?'':a.l}" ${a.go?`data-act="${a.go[0]}" data-id="${a.go[1]||''}"`:''}><span><b>${esc(a.t)}</b>${a.d?`<br><span class="mute sm">${esc(a.d)}</span>`:''}</span></button>`).join('')}</div>`:'<div class="card empty"><b>All clear</b>No reminders right now.</div>'}`);
+}
+function compSheet(){
+  const c=db.settings.comp||{};ui.sheet='comp';
+  const ia=dateAdv(c.insExp,'policy','Business insurance');
+  openSheet(`${head('Compliance profile')}
+  <p class="hint" style="margin:-4px 0 12px">Records and reminders only. Nothing here blocks scheduling. Requirements for Ohio commercial transport are still to be reviewed and added.</p>
+  <form data-form="comp" autocomplete="off">
+    <div class="f"><label for="c-us">USDOT number</label><input id="c-us" name="usdot" value="${esc(c.usdot||'')}" placeholder="if you have one"></div>
+    <div class="f"><label for="c-rg">State or intrastate registration #</label><input id="c-rg" name="reg" value="${esc(c.reg||'')}" placeholder="optional"></div>
+    <div class="f"><label for="c-pm">Hauler / solid waste permit or license #</label><input id="c-pm" name="permit" value="${esc(c.permit||'')}" placeholder="optional"></div>
+    <div class="f2"><div class="f"><label for="c-ic">Insurance carrier</label><input id="c-ic" name="insCarrier" value="${esc(c.insCarrier||'')}"></div>
+    <div class="f"><label for="c-ie">Insurance expires</label><input id="c-ie" name="insExp" type="date" value="${esc(c.insExp||'')}"></div></div>
+    ${ia?advHtml([ia]):''}
+    <div class="f"><label for="c-nt">Notes</label><textarea id="c-nt" name="note" placeholder="Anything to remember about licensing or rules">${esc(c.note||'')}</textarea></div>
+    <label class="chk"><input type="checkbox" name="reviewed"${c.reviewed?' checked':''}> Ohio rules reviewed (hides that reminder)</label>
+    <div class="actions"><button class="btn primary" type="submit">Save</button></div>
+  </form>`);
+}
+
+/* ---------- photos (stored in IndexedDB on this phone) ---------- */
+let _pdb;
+function pdb(){return _pdb||(_pdb=new Promise((res,rej)=>{try{const r=indexedDB.open('rolloff-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}).catch(e=>{_pdb=null;throw e}))}
+async function pTx(mode,fn){const d=await pdb();return new Promise((res,rej)=>{const tx=d.transaction('p',mode),rq=fn(tx.objectStore('p'));tx.oncomplete=()=>res(rq&&rq.result);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)})}
+const pPut=r=>pTx('readwrite',s=>s.put(r)),pGet=id=>pTx('readonly',s=>s.get(id)),pDel=id=>pTx('readwrite',s=>s.delete(id)),pAll=()=>pTx('readonly',s=>s.getAll()),pClear=()=>pTx('readwrite',s=>s.clear());
+async function shrink(file,max){
+  max=max||1600;const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('img'));i.src=url});
+    const sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(img.naturalWidth*sc));c.height=Math.max(1,Math.round(img.naturalHeight*sc));
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',0.72));
+  }finally{URL.revokeObjectURL(url)}
+}
+const blobToData=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+async function restorePhotos(list){
+  try{await pClear();for(const p of list){if(!p||!p.data)continue;const b=await (await fetch(p.data)).blob();await pPut({id:p.id,jobId:p.jobId,blob:b})}}
+  catch(e){toast('Photos could not be restored on this device')}
+}
+function photosHtml(j){
+  const ps=j.photos||[];
+  return `<h2>Photos <span class="n">${ps.length}</span></h2>`+(ps.length?`<div class="pgrid">${ps.map(p=>`<button type="button" data-act="photo-view" data-id="${j.id}" data-v="${p.id}" aria-label="${esc(PHOTOLBL[p.kind]||'Photo')}"><img alt="" data-pid="${p.id}"><small>${esc(PHOTOLBL[p.kind]||'Photo')} · ${esc(shortDay((p.at||'').slice(0,10)||today()))}</small></button>`).join('')}</div>`:'')
+    +`<div class="chips" style="flex-wrap:wrap;overflow:visible;margin-top:6px">${PHOTO_KINDS.map(([k,l])=>`<label class="chip">+ ${l}<input class="fileh" type="file" accept="image/*" data-photo="${k}" data-jid="${j.id}" aria-label="Add ${l} photo"></label>`).join('')}</div>
+    <p class="hint" style="margin-top:8px">Photos stay on this phone and are not in the normal backup. Use Backup with photos in Settings to keep a copy.</p>`;
+}
+async function hydratePhotos(){
+  for(const im of document.querySelectorAll('img[data-pid]')){
+    try{const r=await pGet(im.dataset.pid);if(r&&r.blob)im.src=URL.createObjectURL(r.blob);else im.alt='missing'}catch(e){}
+  }
+}
+async function addPhoto(jid,kind,file){
+  const j=job(jid);if(!j)return;
+  try{
+    toast('Saving photo…');
+    const blob=await shrink(file);const id=uid();
+    await pPut({id,jobId:jid,blob});
+    j.photos=j.photos||[];j.photos.push({id,kind,at:new Date().toISOString()});
+    save();if(ui.sheet==='jobdetail'&&ui.openJob===jid)jobDetail(jid);else render();toast('Photo saved');
+  }catch(e){toast('Could not save the photo on this device')}
+}
+async function viewPhoto(jid,pid){
+  const j=job(jid),p=j&&(j.photos||[]).find(x=>x.id===pid);if(!p)return;
+  let rec;try{rec=await pGet(pid)}catch(e){}
+  if(!rec||!rec.blob){toast('That photo is no longer on this phone');return}
+  if(ui.vurl)URL.revokeObjectURL(ui.vurl);ui.vurl=URL.createObjectURL(rec.blob);ui.vphoto={jid,pid};
+  const when=new Date(p.at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  $('#viewer').innerHTML=`<img alt="Job photo" src="${ui.vurl}"><div class="vb"><span style="width:100%;text-align:center">${esc(PHOTOLBL[p.kind]||'Photo')} · ${esc(when)} · ${esc(jobWho(j))}</span><button type="button" class="btn" data-act="photo-share">Share</button><button type="button" class="btn danger" data-act="photo-del">Delete</button><button type="button" class="btn" data-act="viewer-close">Close</button></div>`;
+  $('#viewer').classList.add('open');
+}
+function closeViewer(){$('#viewer').classList.remove('open');$('#viewer').innerHTML='';if(ui.vurl){URL.revokeObjectURL(ui.vurl);ui.vurl=null}ui.vphoto=null}
+async function sharePhoto(){
+  const vp=ui.vphoto;if(!vp)return;
+  try{const r=await pGet(vp.pid);const f=new File([r.blob],'photo-'+vp.pid+'.jpg',{type:'image/jpeg'});
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else toast('Sharing photos is not available here')}
+  catch(e){if(e&&e.name!=='AbortError')toast('Could not share')}
+}
+function delPhoto(){
+  const vp=ui.vphoto;if(!vp||!confirm('Delete this photo?'))return;
+  const j=job(vp.jid);if(j)j.photos=(j.photos||[]).filter(p=>p.id!==vp.pid);
+  pDel(vp.pid).catch(()=>{});save();closeViewer();if(ui.sheet==='jobdetail'&&j)jobDetail(vp.jid);toast('Photo deleted');
 }
 
 /* ---------- onboarding wizard ---------- */
@@ -1047,7 +1370,7 @@ function outForm(){
     ${d.customerId?'':`<div class="f2"><div class="f"><label for="o-nn">Name</label><input id="o-nn" name="newName" value="${esc(d.newName)}"></div><div class="f"><label for="o-np">Phone</label><input id="o-np" name="newPhone" type="tel" inputmode="tel" value="${esc(d.newPhone)}"></div></div>`}
     <div class="f"><label for="o-a">Where is it?</label><input id="o-a" name="address" value="${esc(d.address)}" placeholder="Street, city" required></div>
     <div class="f"><label for="o-d">Dropped off</label><div class="chips" style="padding-bottom:6px">${chips}</div><input id="o-d" name="since" type="date" value="${esc(d.since)}" required></div>
-    <div class="f"><label for="o-days">Rental length (days)</label>${stepper('days',d.days,1,365,'o-days')}</div>
+    <div class="f"><label for="o-days">Rental length (days)</label>${stepper('days',d.days,1,365,'o-days')}<div class="chips" style="margin-top:6px">${dayOpts().map(n=>`<button type="button" class="chip${Number(d.days)===Number(n)?' on':''}" data-act="setfield" data-name="days" data-v="${n}">${n} days</button>`).join('')}</div></div>
     <div class="actions"><button class="btn primary" type="submit">Save</button></div>
   </form>`);
 }
@@ -1093,7 +1416,7 @@ function vReports(){
   <p class="hint" style="margin:2px 0 10px">${esc(shortDay(a))} to ${esc(shortDay(b))}</p>
   <div class="tiles"><div class="tile"><span>Invoiced</span><b>${money(rev)}</b></div><div class="tile"><span>Collected</span><b style="color:var(--good)">${money(coll)}</b></div><div class="tile"><span>Dump cost</span><b>${money(dumpCost)}</b></div></div>
   <div class="tiles" style="margin-top:8px"><div class="tile"><span>Jobs done</span><b>${done.length}</b></div><div class="tile"><span>Tons hauled</span><b>${Math.round(tons*100)/100}</b></div><div class="tile"><span>Avg days out</span><b>${avgOut==null?'-':avgOut.toFixed(1)}</b></div></div>
-  <p class="sm mute" style="margin:8px 0 0">Invoiced minus dump cost: <b style="color:var(--ink)">${money(rev-dumpCost)}</b> · ${byType.drop} drops, ${byType.pickup} pickups, ${byType.swap} swaps</p>
+  <h2>Profit on completed jobs</h2>${profitCard(done,byType)}
   <h2>Invoiced by week</h2><div class="card"><div style="display:flex;align-items:flex-end;gap:6px;height:110px">${weeks.map(w=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0"><span class="sm mute" style="font-size:10px;font-variant-numeric:tabular-nums">${w.v?Math.round(w.v):''}</span><div style="width:100%;height:${Math.max(2,Math.round(w.v/mx*80))}px;background:var(--accent);border-radius:4px 4px 0 0"></div></div>`).join('')}</div>
   <div style="display:flex;gap:6px;margin-top:4px">${weeks.map(w=>`<span class="mute" style="flex:1;text-align:center;font-size:10px">${esc(shortDay(w.st))}</span>`).join('')}</div></div>
   <h2>Top customers</h2>${top.length?`<div class="stack">${top.map(c=>`<div class="card row"><b class="spacer">${esc(c.name)}</b><span class="mute sm">${plural(c.n,'invoice')}</span><b style="font-variant-numeric:tabular-nums">${money(c.total)}</b></div>`).join('')}</div>`:'<div class="card empty">No invoices in this period.</div>'}
@@ -1189,6 +1512,7 @@ function deleteJob(id){
   const j=job(id);if(!j)return;
   if(!confirm('Delete this job for good?'+(j.status==='done'?' Dumpster status will not be changed.':'')))return;
   if(j.status==='enroute')restore(j);
+  (j.photos||[]).forEach(ph=>pDel(ph.id).catch(()=>{}));
   db.jobs=db.jobs.filter(x=>x.id!==id);save();refresh();
 }
 function refresh(){
@@ -1223,7 +1547,8 @@ function saveJobForm(f){
   if(d.type==='swap'&&d.boxId&&d.newBoxId&&d.boxId===d.newBoxId)return toast('Pick two different dumpsters');
   const rec={type:d.type,date:d.date,window:d.window,time:d.time,customerId:cid,who:who||(cust(cid)||{}).name||'',address:d.address,
     boxId:d.boxId||'',newBoxId:d.type==='swap'?(d.newBoxId||''):'',size:d.type==='drop'?(d.size||''):'',truckId:d.truckId||'',driverId:d.driverId||'',
-    rentalDays:Number(d.rentalDays)||db.settings.rentalDays,dumpId:d.type!=='drop'?(d.dumpId||''):'',note:(d.note||'').trim()};
+    rentalDays:Number(d.rentalDays)||db.settings.rentalDays,dumpId:d.type!=='drop'?(d.dumpId||''):'',note:(d.note||'').trim(),
+    material:d.material||'',placement:d.placement||'',permit:d.placement==='street'?(d.permit||''):'',callAhead:!!d.callAhead,boards:!!d.boards};
   if(d.id){const j=job(d.id);Object.assign(j,rec)}
   else db.jobs.push(Object.assign({id:uid(),status:'scheduled',created:Date.now()},rec));
   save();
@@ -1249,7 +1574,7 @@ function onSubmit(e){
     if(db.boxes.some(b=>b.id!==v.id&&b.label.toLowerCase()===label.toLowerCase()))return toast('That number is already used');
     let b=v.id?box(v.id):null;
     if(!b){b={id:uid()};db.boxes.push(b)}
-    b.label=label;b.size=Number(v.size)||20;b.note=v.note.trim();b.yardId=v.yardId||b.yardId||boxYard(b)||'';
+    b.label=label;b.size=Number(v.size)||20;b.note=v.note.trim();b.cond=v.cond||'';b.door=v.door||'';b.yardId=v.yardId||b.yardId||boxYard(b)||'';
     if(v.status!=='onsite'||!b.rental){b.status=v.status==='onsite'?'yard':v.status;if(b.status!=='onsite')b.rental=null}
   }else if(k==='cust'){
     const name=v.name.trim();if(!name)return;
@@ -1260,12 +1585,12 @@ function onSubmit(e){
     const name=v.name.trim();if(!name)return;
     let t=v.id?truck(v.id):null;
     if(!t){t={id:uid()};db.trucks.push(t)}
-    Object.assign(t,{name,plate:v.plate.trim(),driverId:v.driverId,homeId:v.homeId||'',note:v.note.trim(),active:v.active});
+    Object.assign(t,{name,plate:v.plate.trim(),driverId:v.driverId,homeId:v.homeId||'',note:v.note.trim(),active:v.active,kind:v.kind||'',gvwr:Number(v.gvwr)||0,details:(v.details||'').trim()});
   }else if(k==='driver'){
     const name=v.name.trim();if(!name)return;
     let d=v.id?driver(v.id):null;
     if(!d){d={id:uid()};db.drivers.push(d)}
-    Object.assign(d,{name,phone:v.phone.trim(),active:v.active});
+    Object.assign(d,{name,phone:v.phone.trim(),active:v.active,licClass:v.licClass||'',licExp:v.licExp||'',medExp:v.medExp||''});
   }else if(k==='settings'){
     db.settings.business=v.business.trim()||'Vegas Dumpsters';
     db.settings.rentalDays=Math.max(1,Number(v.rentalDays)||7);
@@ -1273,12 +1598,21 @@ function onSubmit(e){
     SIZES.forEach(z=>{db.settings.prices[z]=Number(v['price'+z])||0});
     db.settings.templates=Object.assign({},db.settings.templates);['confirm','ontheway','remind','overdue','pay'].forEach(k=>{if(v['tpl_'+k]&&v['tpl_'+k].trim())db.settings.templates[k]=v['tpl_'+k].trim()});
     db.settings.extraDayFee=Number(v.extraDayFee)||0;db.settings.taxRate=Number(v.taxRate)||0;db.settings.dueDays=Math.max(0,Number(v.dueDays)||0);
+    applyQuickSettings(v);
+  }else if(k==='comp'){
+    const c=db.settings.comp;
+    Object.assign(c,{usdot:(v.usdot||'').trim(),reg:(v.reg||'').trim(),permit:(v.permit||'').trim(),insCarrier:(v.insCarrier||'').trim(),insExp:v.insExp||'',note:(v.note||'').trim(),reviewed:!!v.reviewed});
+  }else if(k==='costs'){
+    const j=job(ui.draft&&ui.draft.jobId);if(!j)return;
+    j.costs={fuel:Number(v.fuel)||0,labor:Number(v.labor)||0,other:Number(v.other)||0,note:(v.note||'').trim()};
+    save();ui.openJob=j.id;jobDetail(j.id);render();return toast('Costs saved');
   }
   save();closeSheet();render();toast('Saved');
 }
 
 function onChange(e){
   const d0=e.target.dataset;
+  if(d0&&d0.photo){const f0=e.target.files&&e.target.files[0];e.target.value='';if(f0)addPhoto(d0.jid,d0.photo,f0);return}
   if(d0&&d0.svcf){const t=truck(d0.tid),sv=t&&(t.services||[]).find(x=>x.id===d0.sid);
     if(sv){if(d0.svcf==='due'&&e.target.value)sv.due=e.target.value;else if(d0.svcf==='label')sv.label=e.target.value.trim()||sv.label;save();$('#upkeep').innerHTML=upkeepHtml(t);render()}
     return}
@@ -1309,6 +1643,7 @@ function onChange(e){
       }
     }
     if(n==='newBoxId')re=true;
+    if(['material','placement','permit','truckId','driverId','size'].includes(n))re=true;
     if(n==='truckId'){
       const t=truck(d.truckId);
       if(t&&t.driverId&&!d.driverId){d.driverId=t.driverId;re=true}
@@ -1330,22 +1665,28 @@ function onChange(e){
   if(e.target.id==='importFile'){
     const file=e.target.files[0];if(!file)return;
     const r=new FileReader();
-    r.onload=()=>{
+    r.onload=async()=>{
       try{
         const d=JSON.parse(r.result);
         if(!d||!Array.isArray(d.boxes)||!Array.isArray(d.jobs))throw new Error('bad');
         if(!confirm('Replace everything on this phone with the backup?'))return;
-        const b=blank();db=Object.assign(b,d,{settings:Object.assign(b.settings,d.settings||{})});
-        save();closeSheet();render();toast('Backup restored');
+        const ph=d.photos;delete d.photos;db=mergeDb(d);syncSizes();
+        if(Array.isArray(ph))await restorePhotos(ph);
+        save();closeSheet();render();toast('Backup restored'+(Array.isArray(ph)?' with '+plural(ph.length,'photo'):''));
       }catch(err){toast('That file is not a valid backup')}
     };
     r.readAsText(file);e.target.value='';
   }
 }
 
-async function exportBackup(){
-  const name='rolloff-backup-'+today()+'.json';
-  const text=JSON.stringify(db,null,2);
+async function exportBackup(withPhotos){
+  const name='rolloff-backup-'+(withPhotos===true?'photos-':'')+today()+'.json';
+  let payload=db;
+  if(withPhotos===true){
+    try{const all=await pAll();const photos=[];for(const r of all){if(r&&r.blob)photos.push({id:r.id,jobId:r.jobId,data:await blobToData(r.blob)})}payload=Object.assign({},db,{photos})}
+    catch(e){toast('Photos could not be read on this device');return}
+  }
+  const text=JSON.stringify(payload,withPhotos===true?null:null,withPhotos===true?0:2);
   const file=new File([text],name,{type:'application/json'});
   try{
     if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});}
@@ -1360,14 +1701,15 @@ async function exportBackup(){
 function sampleData(){
   const t=today(), D=n=>addDays(t,n);
   const d=blank();
-  d.settings.business='Sample Roll-Off';
+  d.settings.business='Vegas Dumpsters';
   const mk=(label,size,status,rent)=>({id:uid(),label,size,status,note:'',rental:rent||null});
   const cs=[['Ridgeview Builders','513-555-0142','2210 Vine St, Cincinnati, OH'],['Maria Delgado','513-555-0177','418 Elm Ave, Norwood, OH'],['Tri-State Roofing','859-555-0108','77 Madison Pike, Covington, KY'],['Dave Wilson','513-555-0123','9 Oak Ln, Mariemont, OH']]
     .map(([name,phone,address])=>({id:uid(),name,phone,address,note:''}));
   d.customers=cs;
   const dr=[{id:uid(),name:'Mike',phone:'513-555-0190',active:true},{id:uid(),name:'Luis',phone:'513-555-0191',active:true}];
   d.drivers=dr;
-  d.trucks=[{id:uid(),name:'Truck 1',plate:'',note:'Hook lift',driverId:dr[0].id,active:true},{id:uid(),name:'Truck 2',plate:'',note:'Cable hoist',driverId:dr[1].id,active:true}];
+  dr[0].licClass='b';dr[0].licExp=addDays(t,20);dr[0].medExp=addDays(t,200);dr[1].licClass='none';dr[1].licExp=addDays(t,400);
+  d.trucks=[{id:uid(),name:'Truck 1',plate:'',note:'',kind:'hook',gvwr:33000,driverId:dr[0].id,active:true},{id:uid(),name:'Truck 2',plate:'',note:'',kind:'cable',driverId:dr[1].id,active:true}];
   const y1={id:uid(),kind:'yard',name:'Main Yard',address:'5619 Montgomery Rd, Cincinnati, OH 45212',feePerTon:0,note:'',active:true};
   const y2={id:uid(),kind:'yard',name:'North Lot',address:'8900 Reading Rd, Cincinnati, OH 45215',feePerTon:0,note:'',active:true};
   const dp={id:uid(),kind:'dump',name:'County Transfer Station',address:'1700 Dalton Ave, Cincinnati, OH 45214',feePerTon:68,note:'',active:true};
@@ -1384,9 +1726,9 @@ function sampleData(){
   const [t1,t2]=d.trucks;
   d.jobs=[
     J({type:'pickup',date:t,window:'am',customerId:cs[0].id,who:cs[0].name,address:cs[0].address,boxId:b[3].id,truckId:t1.id,driverId:dr[0].id}),
-    J({type:'drop',date:t,window:'am',time:'09:30',customerId:cs[3].id,who:cs[3].name,address:cs[3].address,boxId:b[1].id,truckId:t2.id,driverId:dr[1].id,note:'Park on driveway, left side'}),
+    J({type:'drop',date:t,window:'am',time:'09:30',customerId:cs[3].id,who:cs[3].name,address:cs[3].address,boxId:b[1].id,truckId:t2.id,driverId:dr[1].id,note:'Park on driveway, left side',material:'construction',placement:'driveway',boards:true}),
     J({type:'swap',date:t,window:'pm',customerId:cs[2].id,who:cs[2].name,address:cs[2].address,boxId:b[4].id,newBoxId:b[2].id,truckId:t1.id,driverId:dr[0].id}),
-    J({type:'drop',date:t,window:'pm',customerId:cs[1].id,who:cs[1].name,address:'12 Maple Ct, Norwood, OH',size:'20',rentalDays:10}),
+    J({type:'drop',date:t,window:'pm',customerId:cs[1].id,who:cs[1].name,address:'12 Maple Ct, Norwood, OH',size:'20',rentalDays:10,material:'heavy',placement:'street',callAhead:true}),
     J({type:'pickup',date:D(1),window:'any',customerId:cs[1].id,who:cs[1].name,address:cs[1].address,boxId:b[5].id,truckId:t2.id,driverId:dr[1].id})
   ];
   const L=(desc,qty,rate)=>({desc,qty,rate});
@@ -1407,6 +1749,7 @@ document.addEventListener('submit',onSubmit);
 document.addEventListener('change',onChange);
 document.addEventListener('input',e=>{
   if(e.target.closest('form[data-form="dump"]')){dumpCostUi();return}
+  if(e.target.closest('form[data-form="costs"]')){costsUi();return}
   if(e.target.id==='pq'){fillPicker(e.target.value);return}
   if(e.target.closest('form[data-form="invoice"]')){invSync();invTotalsUi();return}
   if(e.target.id==='q'){ui.q=e.target.value;const pos=e.target.selectionStart;render();const q=$('#q');if(q){q.focus();q.setSelectionRange(pos,pos)}}
@@ -1489,6 +1832,19 @@ document.addEventListener('click',e=>{
     case 'yardfilter':ui.yardFilter=v;render();break;
     case 'move-new':ui.draft=null;ui.sheet=null;moveSheet();break;
     case 'dump-log':dumpSheet(id);break;
+    case 'job-costs':costSheet(id);break;
+    case 'adv':advSheet();break;
+    case 'comp':compSheet();break;
+    case 'size-add':{const f=el.closest('form'),v0=readForm(f),n=Math.round(Number(v0.newsize));if(!(n>0&&n<=100)){toast('Enter a size in yards');break}
+      if((db.settings.sizes||[]).map(Number).includes(n)){toast(n+' yd already listed');break}
+      applySettingsForm(v0);db.settings.sizes=SIZES.concat([n]);syncSizes();save();settingsSheet();render();toast('Added '+n+' yd. Set its price below.');break}
+    case 'size-del':{const n=Number(v);if(db.boxes.some(b=>b.size===n)){toast('A dumpster still uses that size');break}
+      const f=el.closest('form');if(f)applySettingsForm(readForm(f));db.settings.sizes=SIZES.filter(z=>z!==n);syncSizes();save();settingsSheet();render();break}
+    case 'photo-view':viewPhoto(id,v);break;
+    case 'photo-share':sharePhoto();break;
+    case 'photo-del':delPhoto();break;
+    case 'viewer-close':closeViewer();break;
+    case 'export-photos':exportBackup(true);break;
     case 'wiz':closeSheet();wizInit();break;
     case 'wiz-back':wizSync();ui.wiz.step=Math.max(0,ui.wiz.step-1);wizForm();break;
     case 'wiz-add':wizAdd(el.dataset.name);break;
@@ -1502,7 +1858,7 @@ document.addEventListener('click',e=>{
     case 'inv-open':invoiceSheet(id);break;
     case 'inv-from-job':invoiceSheet('',id);break;
     case 'inv-add':invSync();ui.draft.lines.push({desc:'',qty:1,rate:0});rerenderSheet();break;
-    case 'inv-quick':invSync();ui.draft.lines.push({desc:v,qty:1,rate:0});rerenderSheet();break;
+    case 'inv-quick':{invSync();const x=extraList()[Number(v)];if(x)ui.draft.lines.push({desc:x.label,qty:1,rate:Number(x.rate)||0});rerenderSheet();break}
     case 'inv-del':invSync();ui.draft.lines.splice(Number(v),1);rerenderSheet();break;
     case 'inv-share':invSync();shareInvoice(ui.draft);break;
     case 'inv-print':invSync();printInvoice(ui.draft);break;
@@ -1513,11 +1869,11 @@ document.addEventListener('click',e=>{
     case 'import':$('#importFile').click();break;
     case 'sample':
       if((db.boxes.length||db.jobs.length)&&!confirm('This replaces your current data with sample data. Continue?'))break;
-      db=sampleData();save();closeSheet();ui.date=today();render();toast('Sample data loaded');break;
+      db=sampleData();syncSizes();pClear().catch(()=>{});save();closeSheet();ui.date=today();render();toast('Sample data loaded');break;
     case 'erase':
       if(!confirm('Erase all dumpsters, jobs and customers from this phone?'))break;
       if(!confirm('Really erase everything? Export a backup first if unsure.'))break;
-      db=blank();save();closeSheet();render();toast('Erased');break;
+      db=blank();syncSizes();pClear().catch(()=>{});save();closeSheet();render();toast('Erased');break;
   }
 });
 document.addEventListener('change',e=>{
