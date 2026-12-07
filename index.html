@@ -100,7 +100,7 @@ h2 .n{background:var(--soft);border-radius:10px;padding:1px 8px;font-size:12px;l
 .job-name{font-weight:800;font-size:17px;margin-top:6px;overflow-wrap:anywhere}
 .job-addr{color:var(--mute);overflow-wrap:anywhere}
 .job-box{margin-top:4px;font-weight:600;font-variant-numeric:tabular-nums}
-.job-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.job-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.job-actions .btn{padding:8px 10px}
 .job-actions .primary{margin-left:auto}
 .grp-h{display:flex;align-items:baseline;gap:8px;margin:18px 0 8px}
 .grp-h b{font-size:16px}
@@ -256,7 +256,7 @@ const ICON={
 const svg=(k,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 /* ---------- data ---------- */
-const blank=()=>({v:1,settings:{business:'Vegas Dumpsters',rentalDays:7,lastBackup:'',phone:'',address:'',prices:{10:350,15:400,20:450,25:500,30:550,35:600,40:650},extraDayFee:15,taxRate:0,dueDays:7,nextInvoice:1001,defaultDumpId:'',wrapUp:true,payInfo:'',sizes:[10,15,20,25,30,35,40],dayOpts:[3,7,10,14,30],included:{10:1,15:1.5,20:2,25:2.5,30:3,35:3.5,40:4},overRate:0,disposalMode:'all',extras:[{label:'Delivery fee',rate:0},{label:'Dry run',rate:75},{label:'Relocation on site',rate:50},{label:'Mattress / tire fee',rate:25},{label:'Permit fee',rate:0},{label:'Fuel surcharge',rate:0},{label:'Discount',rate:0}],jobCost:{fuel:0,labor:0,other:0},comp:{usdot:'',reg:'',permit:'',insCarrier:'',insExp:'',note:'',reviewed:false},templates:{confirm:'Hi {name}, this is {business}. We have your dumpster {type} scheduled for {date}, {window}, at {address}. Please reply if anything changes. Thank you!',ontheway:'Hi {name}, this is {business}. We are on our way to {address} for your dumpster {type}. See you soon!',remind:'Hi {name}, this is {business}. Your dumpster at {address} is due for pickup {due}. Reply with a good time, or let us know if you would like extra days. Thank you!',overdue:'Hi {name}, this is {business}. A friendly note that your dumpster at {address} is {over} past its rental term. Extra days are {fee} per day. Let us know when you are ready for pickup. Thank you!',pay:'Hi {name}, this is {business}. A friendly reminder that invoice #{num} for {total} is still open. Let us know if you have any questions. Thank you!'}},boxes:[],trucks:[],drivers:[],customers:[],jobs:[],invoices:[],locations:[],transfers:[]});
+const blank=()=>({v:1,settings:{business:'Vegas Dumpsters',rentalDays:7,lastBackup:'',phone:'',address:'',prices:{10:350,15:400,20:450,25:500,30:550,35:600,40:650},extraDayFee:15,taxRate:0,dueDays:7,nextInvoice:1001,defaultDumpId:'',wrapUp:true,payInfo:'',ratesOk:false,setupHidden:false,sizes:[10,15,20,25,30,35,40],dayOpts:[3,7,10,14,30],included:{10:1,15:1.5,20:2,25:2.5,30:3,35:3.5,40:4},overRate:0,disposalMode:'all',extras:[{label:'Delivery fee',rate:0},{label:'Dry run',rate:75},{label:'Relocation on site',rate:50},{label:'Mattress / tire fee',rate:25},{label:'Permit fee',rate:0},{label:'Fuel surcharge',rate:0},{label:'Discount',rate:0}],jobCost:{fuel:0,labor:0,other:0},comp:{usdot:'',reg:'',permit:'',insCarrier:'',insExp:'',note:'',reviewed:false},templates:{confirm:'Hi {name}, this is {business}. We have your dumpster {type} scheduled for {date}, {window}, at {address}. Please reply if anything changes. Thank you!',ontheway:'Hi {name}, this is {business}. We are on our way to {address} for your dumpster {type}. See you soon!',remind:'Hi {name}, this is {business}. Your dumpster at {address} is due for pickup {due}. Reply with a good time, or let us know if you would like extra days. Thank you!',overdue:'Hi {name}, this is {business}. A friendly note that your dumpster at {address} is {over} past its rental term. Extra days are {fee} per day. Let us know when you are ready for pickup. Thank you!',pay:'Hi {name}, this is {business}. A friendly reminder that invoice #{num} for {total} is still open. Let us know if you have any questions. Thank you!'}},boxes:[],trucks:[],drivers:[],customers:[],jobs:[],invoices:[],locations:[],transfers:[]});
 function mergeDb(d){const b=blank();d.settings=d.settings||{};if(JSON.stringify(d.settings.sizes)==='[10,15,20,30,40]'){d.settings.sizes=b.settings.sizes;d.settings.prices=Object.assign({},b.settings.prices,d.settings.prices)}['comp','jobCost'].forEach(k=>{d.settings[k]=Object.assign({},b.settings[k],d.settings[k]||{})});d.settings.included=Object.assign({},b.settings.included,d.settings.included||{});return Object.assign(b,d,{settings:Object.assign(b.settings,d.settings)})}
 let db=load();
 function syncSizes(){const a=(db.settings.sizes||[]).map(Number).filter(n=>n>0);SIZES=(a.length?a:[10,15,20,25,30,35,40]).filter((x,i,r)=>r.indexOf(x)===i).sort((x,y)=>x-y)}
@@ -360,6 +360,9 @@ function vToday(){
   if(!db.boxes.length&&!db.jobs.length){
     h+=`<div class="card empty"><b>Welcome</b>Set up your dumpsters, trucks and drivers in a few quick steps, then schedule jobs. Or load sample data to look around.<div class="stack" style="margin-top:14px"><button class="btn primary" data-act="wiz">Start setup</button><button class="btn" data-act="sample">Load sample data</button></div></div>`;
   }
+  {const items=setupItems(),left=items.filter(x=>!x.d);
+   if(left.length&&!db.settings.setupHidden&&(db.boxes.length||db.jobs.length||db.trucks.length||db.drivers.length||db.locations.length))
+     h+=`<button class="alert warn" data-act="setup" style="margin-bottom:10px"><span><b>Setup: ${items.length-left.length} of ${items.length} done</b><br><span class="mute sm">Next: ${esc(left[0].l)}</span></span></button>`}
   if(db.boxes.length||db.jobs.length||db.invoices.length)h+=dashboard();
   h+=`<div class="stats" style="margin-top:12px">${[['yard','Yard'],['onsite','On site'],['transit','Transit'],['repair','Repair']].map(([k,l])=>`<button class="stat" data-act="goboxes" data-v="${k}"><b class="s-${k}" style="color:var(--${k==='yard'?'good':k==='onsite'?'drop':k==='transit'?'warn':'bad'})">${c[k]}</b><span class="mute">${l}</span></button>`).join('')}</div>`;
   if(yards().length>1){const yc=db.boxes.filter(b=>b.status==='yard');h+=`<div class="sm mute" style="margin-top:8px;text-align:center">In yard: ${yards().map(y=>esc(y.name)+' <b style="color:var(--ink)">'+yc.filter(b=>boxYard(b)===y.id).length+'</b>').join(' · ')}</div>`}
@@ -504,7 +507,7 @@ function vBoxes(){
       ${b.note?`<div class="sm mute" style="margin-top:4px">${esc(b.note)}</div>`:''}
       ${open?`<div class="sm" style="margin-top:4px">Booked: ${esc(TYPE[open.type])} ${esc(dayLabel(open.date))}</div>`:''}
       </div>
-      <div class="stack" style="gap:6px">${b.status==='onsite'&&!db.jobs.some(j=>isOpen(j)&&j.boxId===b.id)?`<button class="btn sm" data-act="box-pickup" data-id="${b.id}">Pick up</button>`:''}${r&&b.rental&&(cust(b.rental.customerId)||{}).phone?`<a class="btn sm" href="${smsUrl(cust(b.rental.customerId).phone,fillTpl(tpl(r.over>0?'overdue':'remind'),boxCtx(b)))}">${r.over>0?'Overdue text':'Remind'}</a>`:''}</div>
+      <div class="stack" style="gap:6px">${b.status==='onsite'&&b.rental?`<button class="btn sm" data-act="extend" data-id="${b.id}">Extend</button>`:''}${b.status==='onsite'&&!db.jobs.some(j=>isOpen(j)&&j.boxId===b.id)?`<button class="btn sm" data-act="box-pickup" data-id="${b.id}">Pick up</button>`:''}${r&&b.rental&&(cust(b.rental.customerId)||{}).phone?`<a class="btn sm" href="${smsUrl(cust(b.rental.customerId).phone,fillTpl(tpl(r.over>0?'overdue':'remind'),boxCtx(b)))}">${r.over>0?'Overdue text':'Remind'}</a>`:''}</div>
     </div>`}).join('')+`</div>`;
   return h;
 }
@@ -550,6 +553,7 @@ function rerenderSheet(){
   if(ui.sheet==='jobform')jobForm();
   if(ui.sheet==='invoice')invoiceForm();
   if(ui.sheet==='wiz')wizForm();
+  if(ui.sheet==='extend')extendForm();
   const np=$('#sheet .pane');if(np)np.scrollTop=st;
 }
 const opts=(items,sel,ph)=>(ph!=null?`<option value="">${esc(ph)}</option>`:'')+items.map(([v,l])=>`<option value="${esc(v)}"${String(v)===String(sel)?' selected':''}>${esc(l)}</option>`).join('');
@@ -634,6 +638,7 @@ function jobForm(){
     ${recentCust().length&&!d.id?`<div class="f"><span class="l">Recent customers</span><div class="chips">${recentCust().map(c=>`<button type="button" class="chip${d.customerId===c.id?' on':''}" data-act="pick-cust" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>`:''}
     ${pickField('customerId','cust','Customer',d.customerId,'+ New customer')}
     ${d.customerId?'':`<div class="f2"><div class="f"><label for="j-nn">Name</label><input id="j-nn" name="newName" value="${esc(d.newName)}" placeholder="Customer name"></div><div class="f"><label for="j-np">Phone</label><input id="j-np" name="newPhone" type="tel" inputmode="tel" value="${esc(d.newPhone)}"></div></div>`}
+    ${d.customerId?'':'<div id="dup" class="chips" style="margin:-6px 0 8px"></div>'}
     <div class="f"><label for="j-addr">Job address</label><input id="j-addr" name="address" value="${esc(d.address)}" placeholder="Street, city" required></div>
     ${boxes}
     <div class="f"><span class="l">Truck</span>${trucks.length?optsRow('truckId',[['','Unassigned']].concat(trucks),d.truckId):'<p class="hint">Add trucks in the Fleet tab.</p>'}</div>
@@ -711,7 +716,7 @@ function boxSheet(id,over){
     <div class="f"><span class="l">Door type</span>${optsRow('door',DOOR,b.door||'')}</div>
     <div class="f"><label for="b-n">Notes</label><textarea id="b-n" name="note" placeholder="Hooks, dents, anything to remember...">${esc(b.note||'')}</textarea></div>
     <div class="actions"><button class="btn primary" type="submit">Save</button></div>`},
-    id?`<div class="actions" style="margin-top:10px">${b.status==='yard'?`<button type="button" class="btn" data-act="box-out" data-id="${id}">Out with a customer</button>`:''}${b.status==='onsite'&&!db.jobs.some(j=>isOpen(j)&&j.boxId===b.id)?`<button type="button" class="btn" data-act="box-pickup" data-id="${id}">Schedule pickup</button>`:''}<button type="button" class="btn danger" data-act="box-delete" data-id="${id}">Delete</button></div>`:'');
+    id?`<div class="actions" style="margin-top:10px">${b.status==='onsite'&&b.rental?`<button type="button" class="btn" data-act="extend" data-id="${id}">Extend rental</button>`:''}${b.status==='yard'?`<button type="button" class="btn" data-act="box-out" data-id="${id}">Out with a customer</button>`:''}${b.status==='onsite'&&!db.jobs.some(j=>isOpen(j)&&j.boxId===b.id)?`<button type="button" class="btn" data-act="box-pickup" data-id="${id}">Schedule pickup</button>`:''}<button type="button" class="btn danger" data-act="box-delete" data-id="${id}">Delete</button></div>`:'');
 }
 function custSheet(id){
   const c=id?cust(id):{name:'',phone:'',address:'',note:''};
@@ -766,6 +771,7 @@ function settingsSheet(){
     <div class="f"><label for="s-d">Default rental days (included in price)</label><input id="s-d" name="rentalDays" type="number" inputmode="numeric" min="1" max="365" value="${esc(db.settings.rentalDays)}"></div>
     <h2>Rates</h2><p class="sm mute" style="margin-top:0">Base price per size for the included days. These are placeholders, set your own.</p>
     <div class="f2" style="grid-template-columns:repeat(3,1fr)">${SIZES.map(z=>`<div class="f"><label for="s-p${z}">${z} yd</label><input id="s-p${z}" name="price${z}" type="number" inputmode="decimal" min="0" step="1" value="${esc(db.settings.prices[z]||0)}"></div>`).join('')}</div>
+    <label class="chk"><input type="checkbox" name="ratesOk"${db.settings.ratesOk?' checked':''}> These rates and included tons are mine (confirmed)</label>
     <div class="f2"><div class="f"><label for="s-x">Extra day fee</label><input id="s-x" name="extraDayFee" type="number" inputmode="decimal" min="0" step="1" value="${esc(db.settings.extraDayFee)}"></div>
     <div class="f"><label for="s-t">Sales tax %</label><input id="s-t" name="taxRate" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(db.settings.taxRate)}"></div></div>
     <div class="f"><label for="s-due">Invoice due after (days)</label><input id="s-due" name="dueDays" type="number" inputmode="numeric" min="0" max="120" value="${esc(db.settings.dueDays)}"></div>
@@ -787,7 +793,7 @@ function settingsSheet(){
     <h2>Text messages</h2><p class="sm mute" style="margin-top:0">One-tap texts open in Messages for you to send. Placeholders: {name} {business} {type} {date} {window} {address} {due} {over} {fee} {num} {total}</p>
     ${[['confirm','Confirm a job'],['ontheway','On my way'],['remind','Pickup reminder'],['overdue','Overdue'],['pay','Payment reminder']].map(([k,l])=>`<div class="f"><label for="tp-${k}">${l}</label><textarea id="tp-${k}" name="tpl_${k}">${esc(tpl(k))}</textarea></div>`).join('')}
     <div class="actions"><button class="btn primary" type="submit">Save settings</button></div>`},
-    `<h2>Assets</h2><div class="actions"><button type="button" class="btn" data-act="wiz">Bulk add dumpsters, trucks, drivers</button></div>
+    `<h2>Assets</h2><div class="actions"><button type="button" class="btn" data-act="wiz">Bulk add dumpsters, trucks, drivers</button><button type="button" class="btn" data-act="setup">Setup checklist</button></div>
     <h2>Compliance and records</h2><p class="sm mute" style="margin-top:0">Business numbers, insurance and reminders. Nothing here blocks scheduling.</p>
     <div class="actions"><button type="button" class="btn" data-act="comp">Compliance profile</button><button type="button" class="btn" data-act="adv">Heads-up list</button></div>
     <h2>Backup</h2>
@@ -831,8 +837,8 @@ function invoiceFromJob(j){
   if(j.type==='pickup'||j.type==='swap'){
     const sn=(j.snap||[]).find(x=>x.id===j.boxId);
     if(sn&&sn.rental){
-      const extra=diff(j.doneDate||today(),sn.rental.since)-sn.rental.days;
-      if(extra>0&&s.extraDayFee)lines.push({desc:'Extra rental days ('+extra+' over '+sn.rental.days+'-day term)',qty:extra,rate:s.extraDayFee});
+      const base=sn.rental.days-(sn.rental.ext||0),extra=diff(j.doneDate||today(),sn.rental.since)-base;
+      if(extra>0&&s.extraDayFee)lines.push({desc:'Extra rental days ('+extra+' over '+base+'-day term)',qty:extra,rate:s.extraDayFee});
     }
   }
   if(j.dump&&Number(j.dump.tons)>0){
@@ -1015,7 +1021,7 @@ function applyQuickSettings(v){
   SIZES.forEach(z=>{if(v['inc'+z]!=null)s.included[z]=Math.max(0,Number(v['inc'+z])||0)});
   if(v.overRate!=null)s.overRate=Math.max(0,Number(v.overRate)||0);
   if(v.disposalMode)s.disposalMode=v.disposalMode;
-  if('jcFuel' in v){s.wrapUp=!!v.wrapUp;s.payInfo=(v.payInfo||'').trim()}
+  if('jcFuel' in v){s.wrapUp=!!v.wrapUp;s.payInfo=(v.payInfo||'').trim();s.ratesOk=!!v.ratesOk}
   if(v.dayOpts!=null){const a=String(v.dayOpts).split(/[,\s]+/).map(Number).filter(n=>n>0&&n<=365).filter((x,i,r)=>r.indexOf(x)===i).sort((x,y)=>x-y);s.dayOpts=a.length?a:[3,7,10,14,30]}
   if(v.extras!=null){s.extras=String(v.extras).split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(.*?)[,\t ]+(-?\d+(?:\.\d+)?)\s*$/);return m&&m[1].trim()?{label:m[1].trim().replace(/[,\s]+$/,''),rate:Number(m[2])}:{label:l,rate:0}})}
   if(v.jcFuel!=null)s.jobCost={fuel:Number(v.jcFuel)||0,labor:Number(v.jcLabor)||0,other:Number(v.jcOther)||0};
@@ -1152,6 +1158,7 @@ function doneAdvice(j){
 }
 function advisories(){
   const o=[],c=db.settings.comp||{},t=today();
+  if(!db.settings.ratesOk&&(db.jobs.length||db.invoices.length))o.push({l:'warn',t:'Rates are still placeholders',d:'Confirm your prices and included tons in Settings so invoices are right.',go:['settings']});
   if(!c.reviewed)o.push({l:'info',t:'Ohio commercial transport rules not added yet',d:'Registration, CDL, DOT number, insurance, permits and weight rules will be added after review. Until then everything here is a reminder only.',go:['comp']});
   if(!c.usdot)o.push({l:'info',t:'USDOT number not entered',d:'Whether one is required depends on the trucks and operation. To be confirmed.',go:['comp']});
   if(!c.insExp)o.push({l:'warn',t:'Business insurance not recorded',d:'Enter the carrier and expiry date so renewals are not missed.',go:['comp']});
@@ -1293,8 +1300,65 @@ function wrapSheet(id){
   ${i&&i.status==='paid'?row(true,'Paid · '+esc(PAYLBL[i.method]||'paid'),''):''}
   ${i&&i.status!=='paid'?quickPay(i,false):''}
   ${pj?`<p class="hint">Pickup auto-scheduled for ${esc(fullDay(pj.date))}.</p>`:''}
+  ${!i&&!db.settings.ratesOk?'<p class="hint" style="color:var(--warn)">Rates are still placeholders. Confirm them in Settings before sending invoices.</p>':''}
   ${j.type!=='drop'&&!j.dump&&!i?'<p class="hint">Log the weight ticket before invoicing so disposal or overweight is included.</p>':''}
   <div class="actions" style="margin-top:12px"><button type="button" class="btn primary" data-act="sheet-close">Done</button><button type="button" class="btn" data-act="job-detail-open" data-id="${id}">Job details</button><button type="button" class="btn" data-act="job-reopen" data-id="${id}">Undo complete</button></div>`);
+}
+
+
+/* ---------- extend rental, setup checklist ---------- */
+function extendSheet(id){
+  const b=box(id);if(!b||!b.rental)return;
+  ui.draft={boxId:id,add:3};extendForm();
+}
+function extendForm(){
+  const d=ui.draft,b=box(d.boxId),r=rental(b);if(!r)return;
+  ui.sheet='extend';
+  const n=Math.max(1,Math.min(90,Math.round(Number(d.add))||1)),from=r.due>today()?r.due:today(),newDue=addDays(from,n);
+  const ph=(cust(b.rental.customerId)||{}).phone;
+  const pk=db.jobs.filter(j=>isOpen(j)&&j.type==='pickup'&&j.boxId===b.id);
+  openSheet(`${head('Extend rental')}
+  <p class="hint" style="margin:-4px 0 12px"><b>${esc(boxFull(b))}</b> · ${esc(who(b.rental))} · ${esc(b.rental.address)}<br>Due ${esc(shortDay(r.due))}${r.over>0?' ('+esc(r.text)+')':''}</p>
+  <form data-form="extend" autocomplete="off">
+    <div class="f"><label for="x-n">Days to add${r.over>0?' (counted from today)':''}</label>${stepper('add',n,1,90,'x-n')}
+    <div class="chips" style="margin-top:6px">${[1,2,3,7,14].map(k=>`<button type="button" class="chip${n===k?' on':''}" data-act="setfield" data-name="add" data-v="${k}">+${k}</button>`).join('')}</div></div>
+    <div class="card"><div class="tot"><span>New due date</span><span><b>${esc(fullDay(newDue))}</b></span></div>
+    <div class="tot"><span>Days past the original term</span><span>${money(db.settings.extraDayFee)}/day</span></div></div>
+    ${pk.length?`<p class="hint" style="margin-top:8px">The scheduled pickup moves to ${esc(shortDay(newDue))}.</p>`:''}
+    <div class="actions" style="margin-top:12px"><button type="submit" class="btn primary">Extend</button>${ph?'<button type="submit" class="btn" data-text="1">Extend + text customer</button>':''}</div>
+  </form>`);
+}
+function saveExtend(textIt){
+  const d=ui.draft,b=box(d.boxId),r=rental(b);if(!b||!r)return;
+  const n=Math.max(1,Math.min(90,Math.round(Number(d.add))||1)),from=r.due>today()?r.due:today(),newDue=addDays(from,n);
+  const nd=diff(newDue,b.rental.since);
+  b.rental.ext=(b.rental.ext||0)+Math.max(0,nd-b.rental.days);b.rental.days=nd;
+  let moved=0;db.jobs.filter(j=>isOpen(j)&&j.type==='pickup'&&j.boxId===b.id).forEach(j=>{j.date=newDue;moved++});
+  const ph=(cust(b.rental.customerId)||{}).phone,nm=who(b.rental);
+  save();closeSheet();render();toast('Extended to '+shortDay(newDue)+(moved?'. Pickup moved.':''));
+  if(textIt&&ph)location.href=smsUrl(ph,'Hi '+nm+', this is '+db.settings.business+'. Your dumpster rental is extended through '+fullDay(newDue)+'. Days past the original term are '+money(db.settings.extraDayFee)+' each. Thank you!');
+}
+function setupItems(){
+  const s=db.settings,c=s.comp||{};
+  return [
+    {l:'Business phone and address',d:!!(s.phone&&s.address),go:'settings'},
+    {l:'Add your yard or shop',d:yards().length>0,go:'gofleet'},
+    {l:'Add a dump site with its $/ton',d:dumps().some(x=>Number(x.feePerTon)>0),go:'gofleet'},
+    {l:'Add your dumpsters',d:db.boxes.length>0,go:'wiz'},
+    {l:'Add your trucks',d:db.trucks.length>0,go:'gofleet'},
+    {l:'Add your drivers',d:db.drivers.length>0,go:'gofleet'},
+    {l:'Confirm your rates and included tons',d:!!s.ratesOk,go:'settings',w:'Current numbers are placeholders'},
+    {l:'Add how customers can pay',d:!!(s.payInfo&&s.payInfo.trim()),go:'settings'},
+    {l:'Record business insurance',d:!!c.insExp,go:'comp'},
+    {l:'Make a first backup',d:!!s.lastBackup,go:'settings'}
+  ];
+}
+function setupSheet(){
+  const it=setupItems(),done=it.filter(x=>x.d).length;ui.sheet='setup';
+  openSheet(`${head('Setup checklist')}
+  <p class="hint" style="margin:-4px 0 12px">${done} of ${it.length} done. Tap a row to fix it. None of this blocks the app.</p>
+  <div class="stack">${it.slice().sort((a,b)=>a.d-b.d).map(x=>`<button type="button" class="alert ${x.d?'info':'warn'}" data-act="setup-go" data-v="${x.go}"><span><b>${esc(x.l)}</b>${x.w&&!x.d?`<br><span class="mute sm">${esc(x.w)}</span>`:''}</span><span class="pill ${x.d?'good':'plain'}" style="margin-left:auto">${x.d?'Done':'To do'}</span></button>`).join('')}</div>
+  <div class="actions" style="margin-top:12px"><button type="button" class="btn" data-act="setup-hide">Hide the Today card</button></div>`);
 }
 
 /* ---------- onboarding wizard ---------- */
@@ -1576,7 +1640,7 @@ function completeJob(id){
   j.status='done';j.completedAt=new Date().toISOString();j.doneDate=t;
   if(j.autoPickup&&!j.pickupJobId&&j.type!=='pickup'){
     const pb=j.type==='swap'?j.newBoxId:j.boxId;
-    const pj={id:uid(),status:'scheduled',created:Date.now(),type:'pickup',date:addDays(t,days),window:'any',time:'',customerId:j.customerId,who:j.who||'',address:j.address,boxId:pb,newBoxId:'',size:'',truckId:'',driverId:'',rentalDays:days,dumpId:'',note:'Auto-scheduled when delivered',material:'',placement:'',permit:'',callAhead:!!j.callAhead,boards:false,autoFrom:j.id};
+    const pj={id:uid(),status:'scheduled',created:Date.now(),type:'pickup',date:addDays(t,days),window:'any',time:'',customerId:j.customerId,who:j.who||'',address:j.address,boxId:pb,newBoxId:'',size:'',truckId:j.truckId||'',driverId:j.driverId||'',rentalDays:days,dumpId:'',note:'Auto-scheduled when delivered',material:'',placement:'',permit:'',callAhead:!!j.callAhead,boards:false,autoFrom:j.id};
     db.jobs.push(pj);j.pickupJobId=pj.id;
   }
   save();
@@ -1647,6 +1711,7 @@ function onSubmit(e){
   const f=e.target.closest('form[data-form]');if(!f)return;
   e.preventDefault();
   const k=f.dataset.form, v=readForm(f);
+  if(k==='extend')return saveExtend(!!(e.submitter&&e.submitter.dataset&&e.submitter.dataset.text));
   if(k==='job')return saveJobForm(f,!!(e.submitter&&e.submitter.dataset&&e.submitter.dataset.text));
   if(k==='invoice')return saveInvoice(f);
   if(k==='out')return saveOut(f);
@@ -1738,6 +1803,8 @@ function onChange(e){
     if(re)rerenderSheet();
     return;
   }
+  const fx=e.target.closest('form[data-form="extend"]');
+  if(fx){Object.assign(ui.draft,readForm(fx));rerenderSheet();return}
   const fm=e.target.closest('form[data-form="move"]');
   if(fm){const v=readForm(fm);ui.draft.ids=Object.keys(v).filter(k=>k.startsWith('mv_')&&v[k]).map(k=>k.slice(3));ui.draft.to=v.to;
     if(e.target.name==='from'){ui.draft.from=v.from;ui.draft.ids=[];moveSheet()}return}
@@ -1835,6 +1902,10 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');cl
 document.addEventListener('submit',onSubmit);
 document.addEventListener('change',onChange);
 document.addEventListener('input',e=>{
+  if(e.target.name==='newName'&&e.target.closest('form[data-form="job"]')){
+    const q=e.target.value.trim().toLowerCase(),el=$('#dup');
+    if(el)el.innerHTML=q.length>=3?db.customers.filter(c=>c.name.toLowerCase().includes(q)).slice(0,3).map(c=>`<button type="button" class="chip" data-act="pick-cust" data-id="${c.id}">Use existing: ${esc(c.name)}</button>`).join(''):'';
+    return}
   if(e.target.closest('form[data-form="dump"]')){dumpCostUi();return}
   if(e.target.closest('form[data-form="costs"]')){costsUi();return}
   if(e.target.id==='pq'){fillPicker(e.target.value);return}
@@ -1922,6 +1993,10 @@ document.addEventListener('click',e=>{
     case 'dump-log':dumpSheet(id);break;
     case 'job-detail-open':ui.wrapFor=null;ui.openJob=id;jobDetail(id);break;
     case 'job-costs':costSheet(id);break;
+    case 'extend':closeSheet();extendSheet(id);break;
+    case 'setup':setupSheet();break;
+    case 'setup-hide':db.settings.setupHidden=true;save();closeSheet();render();break;
+    case 'setup-go':{closeSheet();if(v==='gofleet'){ui.tab='fleet';render();window.scrollTo(0,0)}else if(v==='wiz')wizInit();else if(v==='comp')compSheet();else settingsSheet();break}
     case 'inv-send':{const j=job(id);if(!j)break;let i=j.invoiceId&&inv(j.invoiceId);if(!i)i=makeInvoice(j);save();render();reopenCtx();sendInvoice(i);break}
     case 'inv-paid':{const i=inv(id);if(!i)break;i.status='paid';i.method=v;i.paidDate=today();save();render();reopenCtx();toast('Marked paid · '+(PAYLBL[v]||v));break}
     case 'inv-remind':{const i=inv(id);const c=i&&cust(i.customerId);if(c&&c.phone)location.href=smsUrl(c.phone,fillTpl(tpl('pay'),{name:i.who,business:db.settings.business,num:i.number,total:money(invTotals(i).total)}));break}
