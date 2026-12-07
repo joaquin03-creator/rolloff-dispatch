@@ -532,8 +532,8 @@ function vFleet(){
 function vPeople(){
   const q=ui.q.trim().toLowerCase();
   let list=db.customers.filter(c=>!q||[c.name,c.phone,c.address].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
-  let h=`<input class="search" id="q" type="search" placeholder="Search name, phone or address" value="${esc(ui.q)}">`;
-  if(!list.length)return h+`<div class="card empty"><b>${db.customers.length?'No matches':'No customers yet'}</b>${db.customers.length?'':'Customers are added when you schedule a job, or here.'}</div>`;
+  let h=`<input class="search" id="q" type="search" placeholder="Search name, phone or address" value="${esc(ui.q)}"><div class="row" style="margin:8px 0"><button class="btn sm" data-act="cimp">Import contacts</button><span class="spacer"></span><span class="sm mute">${plural(db.customers.length,'customer')}</span></div>`;
+  if(!list.length)return h+`<div class="card empty"><b>${db.customers.length?'No matches':'No customers yet'}</b>${db.customers.length?'':'Customers are added when you schedule a job, or import your contacts above.'}</div>`;
   return h+`<div class="stack">`+list.map(c=>{
     const n=db.boxes.filter(b=>b.status==='onsite'&&b.rental&&b.rental.customerId===c.id).length;
     return `<div class="card" data-act="cust-edit" data-id="${c.id}" style="cursor:pointer"><div class="row"><b class="spacer">${esc(c.name)}</b>${n?`<span class="pill t-drop">${plural(n,'box')} out</span>`:''}${(()=>{const bal=db.invoices.filter(i=>i.customerId===c.id&&i.status!=='paid').reduce((t,i)=>t+invTotals(i).total,0);return bal?`<span class="pill bad">${money(bal)} due</span>`:''})()}</div>
@@ -793,7 +793,7 @@ function settingsSheet(){
     <h2>Text messages</h2><p class="sm mute" style="margin-top:0">One-tap texts open in Messages for you to send. Placeholders: {name} {business} {type} {date} {window} {address} {due} {over} {fee} {num} {total}</p>
     ${[['confirm','Confirm a job'],['ontheway','On my way'],['remind','Pickup reminder'],['overdue','Overdue'],['pay','Payment reminder']].map(([k,l])=>`<div class="f"><label for="tp-${k}">${l}</label><textarea id="tp-${k}" name="tpl_${k}">${esc(tpl(k))}</textarea></div>`).join('')}
     <div class="actions"><button class="btn primary" type="submit">Save settings</button></div>`},
-    `<h2>Assets</h2><div class="actions"><button type="button" class="btn" data-act="wiz">Bulk add dumpsters, trucks, drivers</button><button type="button" class="btn" data-act="setup">Setup checklist</button></div>
+    `<h2>Assets</h2><div class="actions"><button type="button" class="btn" data-act="wiz">Bulk add dumpsters, trucks, drivers</button><button type="button" class="btn" data-act="setup">Setup checklist</button><button type="button" class="btn" data-act="cimp">Import customers</button></div>
     <h2>Compliance and records</h2><p class="sm mute" style="margin-top:0">Business numbers, insurance and reminders. Nothing here blocks scheduling.</p>
     <div class="actions"><button type="button" class="btn" data-act="comp">Compliance profile</button><button type="button" class="btn" data-act="adv">Heads-up list</button></div>
     <h2>Backup</h2>
@@ -1361,6 +1361,116 @@ function setupSheet(){
   <div class="actions" style="margin-top:12px"><button type="button" class="btn" data-act="setup-hide">Hide the Today card</button></div>`);
 }
 
+
+/* ---------- contact import (vCard, CSV, pasted list, phone picker where supported) ---------- */
+const phone10=p=>String(p||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'');
+function fmtPhone(p){const d=phone10(p);return d.length===10?d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6):String(p||'').trim()}
+function parseVcf(t){
+  const out=[],unesc=x=>x.replace(/\\n/gi,', ').replace(/\\,/g,',').replace(/\;/g,';').replace(/\\\\/g,'\\');
+  const cards=t.replace(/\r\n|\r/g,'\n').replace(/\n[ \t]/g,'').split(/BEGIN:VCARD/i).slice(1);
+  cards.forEach(c=>{
+    const r={name:'',org:'',phone:'',address:'',email:''};let fn='',n='';const tels=[];
+    c.split(/END:VCARD/i)[0].split('\n').forEach(line=>{
+      const i=line.indexOf(':');if(i<0)return;
+      const key=line.slice(0,i).toUpperCase(),val=line.slice(i+1).trim(),kn=key.split(';')[0].replace(/^.*\./,'');
+      if(kn==='FN')fn=unesc(val);
+      else if(kn==='N'){const q=val.split(';');n=[q[1],q[0]].filter(Boolean).map(unesc).join(' ').trim()}
+      else if(kn==='ORG')r.org=unesc(val.split(';')[0]);
+      else if(kn==='TEL')tels.push({v:val.replace(/^tel:/i,''),k:/CELL|MOBILE|IPHONE/.test(key)?0:/MAIN|WORK/.test(key)?1:2});
+      else if(kn==='ADR'&&!r.address){const q=val.split(';').map(unesc);r.address=[q[2],[[q[3],q[4]].filter(Boolean).join(', '),q[5]].filter(Boolean).join(' ')].filter(x=>x&&x.trim()).join(', ').trim()}
+      else if(kn==='EMAIL'&&!r.email)r.email=unesc(val);
+    });
+    tels.sort((a,b)=>a.k-b.k);r.phone=tels[0]?tels[0].v:'';r.name=(fn||n||r.org||'').trim();
+    out.push(r);
+  });
+  return out;
+}
+function csvRows(t,delim){
+  const rows=[];let row=[],f='',q=false;t=t.replace(/^\ufeff/,'');
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===delim){row.push(f);f=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}
+    else f+=ch;
+  }
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+function parseCsvContacts(t){
+  const first=t.split('\n')[0]||'',delim=(first.match(/\t/g)||[]).length>(first.match(/,/g)||[]).length?'\t':',';
+  const rows=csvRows(t,delim);if(rows.length<2)return null;
+  const h=rows[0].map(x=>x.trim().toLowerCase()),idx=re=>h.map((x,i)=>re.test(x)?i:-1).filter(i=>i>=0);
+  if(!h.some(x=>/name|phone|mobile|cell|tel/.test(x))||h.some(x=>/\d{7}/.test(x)))return null;
+  const full=idx(/^(full |display |contact )?name$/),fn=idx(/^(first|given)( name)?$/),ln=idx(/^(last|family)( name)?$|^surname$/),org=idx(/^(company|organization( name)?|org)$/);
+  const ph=idx(/(phone|mobile|cell|tel)/).filter(i=>!/(type|label)/.test(h[i])).sort((a,b)=>(/mobile|cell/.test(h[a])?0:1)-(/mobile|cell/.test(h[b])?0:1));
+  const addrF=idx(/address.*formatted|^(home |business |other )?address$/),st=idx(/street/),ci=idx(/city/),rg=idx(/(state|region)/),zp=idx(/(zip|postal)/),em=idx(/e-?mail/).filter(i=>!/(type|label)/.test(h[i]));
+  const g=(r,l)=>{for(const i of l){const v=(r[i]||'').trim();if(v)return v}return ''};
+  return rows.slice(1).map(r=>{
+    const nm=g(r,full)||[g(r,fn),g(r,ln)].filter(Boolean).join(' ')||g(r,org);
+    let ad=g(r,addrF).replace(/\n+/g,', ');
+    if(!ad)ad=[g(r,st),[g(r,ci),g(r,rg)].filter(Boolean).join(', '),g(r,zp)].filter(Boolean).join(' ').trim();
+    return {name:nm,org:g(r,org),phone:g(r,ph),address:ad,email:g(r,em)};
+  });
+}
+function parseLines(t){
+  return t.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
+    const m=l.match(/(\+?1?[\s.-]?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})/);let phone='',rest=l;
+    if(m){phone=m[1].trim();rest=l.replace(m[1],'|')}
+    const parts=rest.split(/[,\t;|]+/).map(x=>x.trim()).filter(Boolean);
+    return {name:parts[0]||'',phone,address:parts.slice(1).join(', '),org:'',email:''};
+  });
+}
+function parseContacts(t){
+  t=String(t||'');
+  let rows=/BEGIN:VCARD/i.test(t)?parseVcf(t):(parseCsvContacts(t)||parseLines(t));
+  return rows.map(r=>({name:(r.name||'').trim(),phone:fmtPhone(r.phone),address:(r.address||'').trim(),note:[r.org&&r.org!==r.name?r.org:'',r.email].filter(Boolean).join(' · ')})).filter(r=>r.name||r.phone).map(r=>Object.assign(r,{name:r.name||r.phone}));
+}
+async function pickContacts(){
+  try{
+    const res=await navigator.contacts.select(['name','tel','address'],{multiple:true});
+    const rows=res.map(c=>{const a=(c.address||[])[0];return {name:(c.name||[])[0]||'',phone:(c.tel||[])[0]||'',address:a?[(a.addressLine||[]).join(' '),a.city,a.region,a.postalCode].filter(Boolean).join(', '):'',org:'',email:''}});
+    const clean=res.length?rows.map(r=>({name:r.name.trim(),phone:fmtPhone(r.phone),address:r.address,note:''})).filter(r=>r.name||r.phone).map(r=>Object.assign(r,{name:r.name||r.phone})):[];
+    if(clean.length)reviewContacts(clean);
+  }catch(e){if(e&&e.name!=='AbortError')toast('Could not open your contacts here')}
+}
+function custImportSheet(){
+  ui.sheet='cimpstart';
+  const canPick='contacts' in navigator&&'ContactsManager' in window;
+  openSheet(`${head('Import customers')}
+  ${canPick?`<div class="actions" style="margin-top:0"><button type="button" class="btn primary" data-act="cimp-pick">Pick from my contacts</button></div>`:`<p class="hint" style="margin:-4px 0 10px">This browser can't read your contacts directly. Use one of the options below, and you'll review everything before it's added.</p>`}
+  <h2>From a contacts file</h2>
+  <label class="btn${canPick?'':' primary'}" style="position:relative;display:inline-flex">Choose a file (.vcf or .csv)<input class="fileh" type="file" accept=".vcf,.vcard,.csv,.txt,text/vcard,text/x-vcard,text/csv,text/plain" data-cfile aria-label="Choose a contacts file"></label>
+  <p class="hint" style="margin-top:8px"><b>iPhone, a few contacts:</b> open Contacts, tap a contact, Share Contact, Save to Files, then choose it here.<br><b>iPhone, everyone at once:</b> on a computer go to icloud.com/contacts, select all, Export vCard, save it to iCloud Drive, then choose it here.<br><b>Google Contacts or Excel:</b> export as CSV and choose that.</p>
+  <h2>Or paste a list</h2>
+  <div class="f"><textarea id="cp-t" rows="6" placeholder="One customer per line:&#10;Mike Jones, 702-555-0111, 123 Main St, Las Vegas&#10;Ace Roofing 702-555-0199"></textarea></div>
+  <div class="actions"><button type="button" class="btn" data-act="cimp-paste">Review pasted list</button></div>`);
+}
+function reviewContacts(rows){
+  const exP=new Set(db.customers.map(c=>phone10(c.phone)).filter(Boolean)),exN=new Set(db.customers.map(c=>c.name.trim().toLowerCase()));
+  rows.forEach(r=>{
+    const p=phone10(r.phone),nm=r.name.trim().toLowerCase();
+    r.dup=(p&&exP.has(p))?'phone':exN.has(nm)?'name':'';
+    if(!r.dup){if(p)exP.add(p);exN.add(nm)}
+  });
+  ui.draft={rows};ui.sheet='cimp';
+  const fresh=rows.filter(r=>!r.dup).length;
+  openSheet(`${head('Review contacts')}
+  <p class="hint" style="margin:-4px 0 10px">Found ${plural(rows.length,'contact')}. ${plural(fresh,'new one')}${rows.length-fresh?', '+(rows.length-fresh)+' already in your list (unchecked)':''}.</p>
+  <div class="chips" style="margin-bottom:8px"><button type="button" class="chip" data-act="cimp-sel" data-v="new">New only</button><button type="button" class="chip" data-act="cimp-sel" data-v="all">Select all</button><button type="button" class="chip" data-act="cimp-sel" data-v="none">None</button></div>
+  <form data-form="cimp" autocomplete="off">
+    <div class="stack" style="gap:6px">${rows.map((r,i)=>`<label class="card" style="display:flex;gap:10px;align-items:flex-start;padding:10px;cursor:pointer"><input type="checkbox" name="r${i}" data-dup="${r.dup?1:0}"${r.dup?'':' checked'} style="margin-top:4px;width:20px;height:20px"><span style="min-width:0"><b>${esc(r.name)}</b>${r.dup?` <span class="pill warn">Already in list</span>`:''}<br><span class="sm mute">${esc([r.phone,r.address].filter(Boolean).join(' · ')||'No phone or address')}</span></span></label>`).join('')}</div>
+    <div class="actions" style="margin-top:12px;position:sticky;bottom:0"><button type="submit" class="btn primary" id="cimp-go">Import ${fresh}</button></div>
+  </form>`);
+}
+function cimpCount(f){const n=[...f.querySelectorAll('input[type=checkbox]')].filter(x=>x.checked).length,b=$('#cimp-go');if(b){b.textContent='Import '+n;b.disabled=!n}}
+function saveContacts(f){
+  const rows=(ui.draft&&ui.draft.rows)||[],v=readForm(f);let n=0;
+  rows.forEach((r,i)=>{if(v['r'+i]){db.customers.push({id:uid(),name:r.name,phone:r.phone,address:r.address,note:r.note||''});n++}});
+  if(!n)return toast('Nothing selected');
+  save();closeSheet();ui.tab='people';render();toast('Imported '+plural(n,'customer'));
+}
+
 /* ---------- onboarding wizard ---------- */
 const WIZSTEPS=['Business','Locations','Dumpsters','Trucks','Drivers','Rates'];
 const WIZLAST=5;
@@ -1711,6 +1821,7 @@ function onSubmit(e){
   const f=e.target.closest('form[data-form]');if(!f)return;
   e.preventDefault();
   const k=f.dataset.form, v=readForm(f);
+  if(k==='cimp')return saveContacts(f);
   if(k==='extend')return saveExtend(!!(e.submitter&&e.submitter.dataset&&e.submitter.dataset.text));
   if(k==='job')return saveJobForm(f,!!(e.submitter&&e.submitter.dataset&&e.submitter.dataset.text));
   if(k==='invoice')return saveInvoice(f);
@@ -1764,6 +1875,8 @@ function onSubmit(e){
 
 function onChange(e){
   const d0=e.target.dataset;
+  const fc=e.target.closest&&e.target.closest('form[data-form="cimp"]');if(fc){cimpCount(fc);return}
+  if(d0&&d0.cfile!==undefined){const f0=e.target.files&&e.target.files[0];e.target.value='';if(f0){const r=new FileReader();r.onload=()=>{const rows=parseContacts(String(r.result||''));if(rows.length)reviewContacts(rows);else toast('No contacts found in that file')};r.onerror=()=>toast('Could not read that file');r.readAsText(f0)}return}
   if(d0&&d0.photo){const f0=e.target.files&&e.target.files[0];e.target.value='';if(f0)addPhoto(d0.jid,d0.photo,f0);return}
   if(d0&&d0.svcf){const t=truck(d0.tid),sv=t&&(t.services||[]).find(x=>x.id===d0.sid);
     if(sv){if(d0.svcf==='due'&&e.target.value)sv.due=e.target.value;else if(d0.svcf==='label')sv.label=e.target.value.trim()||sv.label;save();$('#upkeep').innerHTML=upkeepHtml(t);render()}
@@ -1947,6 +2060,10 @@ document.addEventListener('click',e=>{
       if(!confirm('Delete this dumpster?'))break;
       db.boxes=db.boxes.filter(b=>b.id!==id);save();closeSheet();render();break}
     case 'cust-new':custSheet();break;
+    case 'cimp':custImportSheet();break;
+    case 'cimp-pick':pickContacts();break;
+    case 'cimp-paste':{const t=($('#cp-t')||{}).value||'';const rows=parseContacts(t);if(!rows.length)toast('Nothing found. Put one customer per line: name, phone, address');else reviewContacts(rows);break}
+    case 'cimp-sel':{const f=document.querySelector('form[data-form="cimp"]');if(f){f.querySelectorAll('input[type=checkbox]').forEach(x=>{const dup=x.dataset.dup==='1';x.checked=v==='all'?true:v==='none'?false:!dup});cimpCount(f)}break}
     case 'cust-edit':custSheet(id);break;
     case 'cust-job':{e.stopPropagation();const c=cust(id);if(!c)break;closeSheet();openJobNew({customerId:id,address:c.address||''});break}
     case 'cust-delete':{
