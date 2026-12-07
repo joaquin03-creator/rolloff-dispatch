@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Roll-Off">
+<meta name="apple-mobile-web-app-title" content="Vegas Dumpsters">
 <meta name="theme-color" content="#f2f1ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#151515" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
-<title>Roll-Off Dispatch</title>
+<title>Vegas Dumpsters</title>
 <style>
 :root{
   --bg:#f2f1ee;--card:#fff;--ink:#1b1b1a;--mute:#6b6a66;--line:#dedbd4;
@@ -225,12 +225,12 @@ const ICON={
 const svg=(k,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 /* ---------- data ---------- */
-const blank=()=>({v:1,settings:{business:'Roll-Off Dispatch',rentalDays:7,lastBackup:'',phone:'',address:'',prices:{10:350,15:400,20:450,30:550,40:650},extraDayFee:15,taxRate:0,dueDays:7,nextInvoice:1001,defaultDumpId:'',templates:{confirm:'Hi {name}, this is {business}. We have your dumpster {type} scheduled for {date}, {window}, at {address}. Please reply if anything changes. Thank you!',ontheway:'Hi {name}, this is {business}. We are on our way to {address} for your dumpster {type}. See you soon!',remind:'Hi {name}, this is {business}. Your dumpster at {address} is due for pickup {due}. Reply with a good time, or let us know if you would like extra days. Thank you!',overdue:'Hi {name}, this is {business}. A friendly note that your dumpster at {address} is {over} past its rental term. Extra days are {fee} per day. Let us know when you are ready for pickup. Thank you!',pay:'Hi {name}, this is {business}. A friendly reminder that invoice #{num} for {total} is still open. Let us know if you have any questions. Thank you!'}},boxes:[],trucks:[],drivers:[],customers:[],jobs:[],invoices:[],locations:[],transfers:[]});
+const blank=()=>({v:1,settings:{business:'Vegas Dumpsters',rentalDays:7,lastBackup:'',phone:'',address:'',prices:{10:350,15:400,20:450,30:550,40:650},extraDayFee:15,taxRate:0,dueDays:7,nextInvoice:1001,defaultDumpId:'',templates:{confirm:'Hi {name}, this is {business}. We have your dumpster {type} scheduled for {date}, {window}, at {address}. Please reply if anything changes. Thank you!',ontheway:'Hi {name}, this is {business}. We are on our way to {address} for your dumpster {type}. See you soon!',remind:'Hi {name}, this is {business}. Your dumpster at {address} is due for pickup {due}. Reply with a good time, or let us know if you would like extra days. Thank you!',overdue:'Hi {name}, this is {business}. A friendly note that your dumpster at {address} is {over} past its rental term. Extra days are {fee} per day. Let us know when you are ready for pickup. Thank you!',pay:'Hi {name}, this is {business}. A friendly reminder that invoice #{num} for {total} is still open. Let us know if you have any questions. Thank you!'}},boxes:[],trucks:[],drivers:[],customers:[],jobs:[],invoices:[],locations:[],transfers:[]});
 let db=load();
 function load(){
   try{
     const r=localStorage.getItem(KEY);
-    if(r){const d=JSON.parse(r);const b=blank();return Object.assign(b,d,{settings:Object.assign(b.settings,d.settings||{})})}
+    if(r){const d=JSON.parse(r);if(d.settings&&d.settings.business==='Roll-Off Dispatch')d.settings.business='Vegas Dumpsters';const b=blank();return Object.assign(b,d,{settings:Object.assign(b.settings,d.settings||{})})}
   }catch(e){}
   return blank();
 }
@@ -280,8 +280,8 @@ function jobPhone(j){const c=cust(j.customerId);return c?c.phone:''}
 
 /* ---------- render ---------- */
 function render(){
-  const titles={today:['Dispatch',db.settings.business],jobs:['Jobs','All scheduled work'],boxes:['Dumpsters','Inventory'],fleet:['Fleet','Trucks and drivers'],people:['Customers','Who rents from you'],money:['Money','Invoices and A/R']};
-  const [t,sub]=titles[ui.tab];
+  const titles={today:'Dispatch',jobs:'Jobs',boxes:'Dumpsters',fleet:'Fleet',people:'Customers',money:'Money'};
+  const t=titles[ui.tab],sub=db.settings.business;
   $('#hdr').innerHTML=`<h1><small>${esc(sub)}</small>${esc(t)}</h1><button class="icon-btn" data-act="settings" aria-label="Settings">${svg('gear')}</button>`;
   $('#view').innerHTML=({today:vToday,jobs:vJobs,boxes:vBoxes,fleet:vFleet,people:vPeople,money:vMoney})[ui.tab]();
   $('#tabs').innerHTML=[['today','Today'],['jobs','Jobs'],['boxes','Boxes'],['fleet','Fleet'],['people','Clients'],['money','Money']]
@@ -901,7 +901,7 @@ const WIZSTEPS=['Business','Locations','Dumpsters','Trucks','Drivers','Rates'];
 const WIZLAST=5;
 function wizInit(){
   const st=db.settings;
-  ui.wiz={step:0,business:st.business==='Roll-Off Dispatch'?'':st.business,phone:st.phone,address:st.address,rentalDays:st.rentalDays,
+  ui.wiz={step:0,business:st.business,phone:st.phone,address:st.address,rentalDays:st.rentalDays,
     yards:[{name:'',address:''}],dumps:[{name:'',address:'',fee:''}],yardId:(defaultYard()||{}).id||'',
     counts:{10:0,15:0,20:0,30:0,40:0},paste:'',trucks:[{name:'',plate:'',homeId:''}],drivers:[{name:'',phone:''}],
     prices:Object.assign({},st.prices),extraDayFee:st.extraDayFee,taxRate:st.taxRate,dueDays:st.dueDays,summary:null};
@@ -1267,7 +1267,7 @@ function onSubmit(e){
     if(!d){d={id:uid()};db.drivers.push(d)}
     Object.assign(d,{name,phone:v.phone.trim(),active:v.active});
   }else if(k==='settings'){
-    db.settings.business=v.business.trim()||'Roll-Off Dispatch';
+    db.settings.business=v.business.trim()||'Vegas Dumpsters';
     db.settings.rentalDays=Math.max(1,Number(v.rentalDays)||7);
     db.settings.phone=v.phone.trim();db.settings.address=v.address.trim();
     SIZES.forEach(z=>{db.settings.prices[z]=Number(v['price'+z])||0});

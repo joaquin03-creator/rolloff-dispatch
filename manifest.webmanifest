@@ -1,6 +1,6 @@
 {
-  "name": "Roll-Off Dispatch",
-  "short_name": "Roll-Off",
+  "name": "Vegas Dumpsters",
+  "short_name": "Vegas Dumpsters",
   "description": "Schedule and track roll-off dumpsters and trucks",
   "start_url": "./index.html",
   "scope": "./",

@@ -1,4 +1,4 @@
-Roll-Off Dispatch (MVP)
+Vegas Dumpsters (MVP)
 
 Files: index.html, manifest.webmanifest, sw.js, icon-192.png, icon-512.png, apple-touch-icon.png
 Host all six files in the same folder over HTTPS (GitHub Pages, Netlify, Cloudflare Pages).
