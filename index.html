@@ -40,7 +40,7 @@ a{color:inherit}
 .pgrid button{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;overflow:hidden;padding:0;background:var(--soft);position:relative;cursor:pointer}
 .pgrid img{width:100%;height:100%;object-fit:cover;display:block}
 .pgrid small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 4px;text-align:left}
-label.chip{position:relative}
+label.chip,label.btn{position:relative}
 .fileh{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
 #viewer{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.94);display:none;flex-direction:column}
 #viewer.open{display:flex}
@@ -231,7 +231,7 @@ const TRUCKKIND=[['','Not set'],['hook','Hook lift'],['cable','Cable hoist'],['t
 const COND=[['','Not set'],['good','Good'],['fair','Fair'],['paint','Needs paint'],['dmg','Damaged']];
 const DOOR=[['','Not set'],['swing','Swing doors'],['gate','Drop gate'],['walk','Walk-in door']];
 const LBL=l=>Object.fromEntries(l);
-const MATLBL=LBL(MATERIAL),PLACELBL=LBL(PLACE),PERMITLBL=LBL(PERMIT),PHOTOLBL=LBL(PHOTO_KINDS),LICLBL=LBL(LIC),KINDLBL=LBL(TRUCKKIND),CONDLBL=LBL(COND),DOORLBL=LBL(DOOR);
+const PAYLBL=LBL(PAY),MATLBL=LBL(MATERIAL),PLACELBL=LBL(PLACE),PERMITLBL=LBL(PERMIT),PHOTOLBL=LBL(PHOTO_KINDS),LICLBL=LBL(LIC),KINDLBL=LBL(TRUCKKIND),CONDLBL=LBL(COND),DOORLBL=LBL(DOOR);
 const mapUrl=a=>'https://maps.apple.com/?q='+encodeURIComponent(a);
 const telUrl=p=>'tel:'+String(p).replace(/[^\d+]/g,'');
 const ICON={
@@ -248,7 +248,7 @@ const ICON={
 const svg=(k,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 /* ---------- data ---------- */
-const blank=()=>({v:1,settings:{business:'Vegas Dumpsters',rentalDays:7,lastBackup:'',phone:'',address:'',prices:{10:350,15:400,20:450,25:500,30:550,35:600,40:650},extraDayFee:15,taxRate:0,dueDays:7,nextInvoice:1001,defaultDumpId:'',sizes:[10,15,20,25,30,35,40],dayOpts:[3,7,10,14,30],included:{10:1,15:1.5,20:2,25:2.5,30:3,35:3.5,40:4},overRate:0,disposalMode:'all',extras:[{label:'Delivery fee',rate:0},{label:'Dry run',rate:75},{label:'Relocation on site',rate:50},{label:'Mattress / tire fee',rate:25},{label:'Permit fee',rate:0},{label:'Fuel surcharge',rate:0},{label:'Discount',rate:0}],jobCost:{fuel:0,labor:0,other:0},comp:{usdot:'',reg:'',permit:'',insCarrier:'',insExp:'',note:'',reviewed:false},templates:{confirm:'Hi {name}, this is {business}. We have your dumpster {type} scheduled for {date}, {window}, at {address}. Please reply if anything changes. Thank you!',ontheway:'Hi {name}, this is {business}. We are on our way to {address} for your dumpster {type}. See you soon!',remind:'Hi {name}, this is {business}. Your dumpster at {address} is due for pickup {due}. Reply with a good time, or let us know if you would like extra days. Thank you!',overdue:'Hi {name}, this is {business}. A friendly note that your dumpster at {address} is {over} past its rental term. Extra days are {fee} per day. Let us know when you are ready for pickup. Thank you!',pay:'Hi {name}, this is {business}. A friendly reminder that invoice #{num} for {total} is still open. Let us know if you have any questions. Thank you!'}},boxes:[],trucks:[],drivers:[],customers:[],jobs:[],invoices:[],locations:[],transfers:[]});
+const blank=()=>({v:1,settings:{business:'Vegas Dumpsters',rentalDays:7,lastBackup:'',phone:'',address:'',prices:{10:350,15:400,20:450,25:500,30:550,35:600,40:650},extraDayFee:15,taxRate:0,dueDays:7,nextInvoice:1001,defaultDumpId:'',wrapUp:true,payInfo:'',sizes:[10,15,20,25,30,35,40],dayOpts:[3,7,10,14,30],included:{10:1,15:1.5,20:2,25:2.5,30:3,35:3.5,40:4},overRate:0,disposalMode:'all',extras:[{label:'Delivery fee',rate:0},{label:'Dry run',rate:75},{label:'Relocation on site',rate:50},{label:'Mattress / tire fee',rate:25},{label:'Permit fee',rate:0},{label:'Fuel surcharge',rate:0},{label:'Discount',rate:0}],jobCost:{fuel:0,labor:0,other:0},comp:{usdot:'',reg:'',permit:'',insCarrier:'',insExp:'',note:'',reviewed:false},templates:{confirm:'Hi {name}, this is {business}. We have your dumpster {type} scheduled for {date}, {window}, at {address}. Please reply if anything changes. Thank you!',ontheway:'Hi {name}, this is {business}. We are on our way to {address} for your dumpster {type}. See you soon!',remind:'Hi {name}, this is {business}. Your dumpster at {address} is due for pickup {due}. Reply with a good time, or let us know if you would like extra days. Thank you!',overdue:'Hi {name}, this is {business}. A friendly note that your dumpster at {address} is {over} past its rental term. Extra days are {fee} per day. Let us know when you are ready for pickup. Thank you!',pay:'Hi {name}, this is {business}. A friendly reminder that invoice #{num} for {total} is still open. Let us know if you have any questions. Thank you!'}},boxes:[],trucks:[],drivers:[],customers:[],jobs:[],invoices:[],locations:[],transfers:[]});
 function mergeDb(d){const b=blank();d.settings=d.settings||{};if(JSON.stringify(d.settings.sizes)==='[10,15,20,30,40]'){d.settings.sizes=b.settings.sizes;d.settings.prices=Object.assign({},b.settings.prices,d.settings.prices)}['comp','jobCost'].forEach(k=>{d.settings[k]=Object.assign({},b.settings[k],d.settings[k]||{})});d.settings.included=Object.assign({},b.settings.included,d.settings.included||{});return Object.assign(b,d,{settings:Object.assign(b.settings,d.settings)})}
 let db=load();
 function syncSizes(){const a=(db.settings.sizes||[]).map(Number).filter(n=>n>0);SIZES=(a.length?a:[10,15,20,25,30,35,40]).filter((x,i,r)=>r.indexOf(x)===i).sort((x,y)=>x-y)}
@@ -430,7 +430,7 @@ function jobCard(j,showDate,order){
     <div class="job-addr">${esc(j.address)}</div>
     <div class="job-box">${boxLine(j)}</div>
     ${open?`<div class="job-actions"><a class="btn sm" href="${mapUrl(j.address)}">Map</a>${ph?`<a class="btn sm" href="${telUrl(ph)}">Call</a><a class="btn sm" href="${smsUrl(ph,fillTpl(tpl(j.status==='enroute'?'ontheway':'confirm'),jobCtx(j)))}">${j.status==='enroute'?'On my way':'Text'}</a>`:''}
-      <button class="btn sm primary" data-act="${j.status==='enroute'?'job-done':'job-start'}" data-id="${j.id}">${j.status==='enroute'?'Complete':'Start'}</button></div>`:''}
+      ${j.status==='enroute'?'':`<button class="btn sm" data-act="job-done" data-id="${j.id}">Complete</button>`}<button class="btn sm primary" data-act="${j.status==='enroute'?'job-done':'job-start'}" data-id="${j.id}">${j.status==='enroute'?'Complete':'Start'}</button></div>`:''}
   </article>`;
 }
 
@@ -530,7 +530,9 @@ const opts=(items,sel,ph)=>(ph!=null?`<option value="">${esc(ph)}</option>`:'')+
 const head=(t)=>`<h3>${esc(t)}<button type="button" class="icon-btn x" data-act="sheet-close" aria-label="Close">✕</button></h3>`;
 
 function newJobDraft(over){
-  return Object.assign({id:'',type:'drop',date:ui.tab==='today'?ui.date:today(),window:'any',time:'',dumpId:'',customerId:'',newName:'',newPhone:'',address:'',boxId:'',newBoxId:'',size:'20',truckId:'',driverId:'',rentalDays:db.settings.rentalDays,note:'',material:'',placement:'',permit:'',callAhead:false,boards:false},over||{});
+  const ts=db.trucks.filter(t=>t.active!==false),ds=db.drivers.filter(x=>x.active!==false),t1=ts.length===1?ts[0]:null;
+  const d1=t1?(t1.driverId&&driver(t1.driverId)?t1.driverId:(ds.length===1?ds[0].id:'')):(ds.length===1?ds[0].id:'');
+  return Object.assign({id:'',type:'drop',autoPickup:true,date:ui.tab==='today'?ui.date:today(),window:'any',time:'',dumpId:'',customerId:'',newName:'',newPhone:'',address:'',boxId:'',newBoxId:'',size:'20',truckId:t1?t1.id:'',driverId:d1,rentalDays:db.settings.rentalDays,note:'',material:'',placement:'',permit:'',callAhead:false,boards:false},over||{});
 }
 const optsRow=(name,items,sel)=>`<div class="opts">${items.map(([v,l])=>`<label class="opt"><input type="radio" name="${name}" value="${esc(v)}"${String(v)===String(sel)?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
 const segRow=(name,items,sel)=>`<div class="seg">${items.map(([v,l])=>`<label><input type="radio" name="${name}" value="${esc(v)}"${String(v)===String(sel)?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div>`;
@@ -592,26 +594,30 @@ function jobForm(){
     <div class="f"><span class="l">Where it goes</span>${optsRow('placement',PLACE,d.placement||'')}</div>
     ${d.placement==='street'?`<div class="f"><span class="l">Street permit</span>${optsRow('permit',PERMIT,d.permit||'')}</div>`:''}`:'';
   const accessFields=`<label class="chk"><input type="checkbox" name="callAhead"${d.callAhead?' checked':''}> Call customer before arriving</label>${d.type!=='pickup'?`<label class="chk"><input type="checkbox" name="boards"${d.boards?' checked':''}> Put boards under the box (protect surface)</label>`:''}`;
+  const showMore=d.more!==undefined?!!d.more:!!(d.time||d.dumpId||d.material||d.placement||d.callAhead||d.boards||(Number(d.rentalDays)!==Number(db.settings.rentalDays)));
+  const moreFields=`<div class="f"><label for="j-time">Exact time</label><input id="j-time" name="time" type="time" value="${esc(d.time)}"></div>
+    ${siteFields}
+    ${d.type!=='drop'&&dumps().length>1?`<div class="f"><span class="l">Dump site</span>${optsRow('dumpId',[['','Default']].concat(dumps().map(x=>[x.id,x.name])),d.dumpId||'')}</div>`:''}
+    ${rentalField}
+    ${accessFields}`;
   openSheet(`${head(editing?'Edit job':'New job')}
   <form data-form="job" autocomplete="off">
     <div class="f"><span class="l">Type</span>${segRow('type',Object.entries(TYPE),d.type)}</div>
     <div class="f"><label for="j-date">Date</label><div class="chips" style="padding-bottom:6px">${dateChips}</div><input id="j-date" name="date" type="date" value="${esc(d.date)}" required></div>
     <div class="f"><span class="l">Arrival window</span>${optsRow('window',Object.entries(WIN),d.window)}</div>
-    <div class="f"><label for="j-time">Exact time (optional)</label><input id="j-time" name="time" type="time" value="${esc(d.time)}"></div>
     ${recentCust().length&&!d.id?`<div class="f"><span class="l">Recent customers</span><div class="chips">${recentCust().map(c=>`<button type="button" class="chip${d.customerId===c.id?' on':''}" data-act="pick-cust" data-id="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>`:''}
     ${pickField('customerId','cust','Customer',d.customerId,'+ New customer')}
     ${d.customerId?'':`<div class="f2"><div class="f"><label for="j-nn">Name</label><input id="j-nn" name="newName" value="${esc(d.newName)}" placeholder="Customer name"></div><div class="f"><label for="j-np">Phone</label><input id="j-np" name="newPhone" type="tel" inputmode="tel" value="${esc(d.newPhone)}"></div></div>`}
     <div class="f"><label for="j-addr">Job address</label><input id="j-addr" name="address" value="${esc(d.address)}" placeholder="Street, city" required></div>
     ${boxes}
-    ${siteFields}
     <div class="f"><span class="l">Truck</span>${trucks.length?optsRow('truckId',[['','Unassigned']].concat(trucks),d.truckId):'<p class="hint">Add trucks in the Fleet tab.</p>'}</div>
     ${drivers.length?`<div class="f"><span class="l">Driver</span>${optsRow('driverId',[['','Unassigned']].concat(drivers),d.driverId)}</div>`:''}
-    ${d.type!=='drop'&&dumps().length>1?`<div class="f"><span class="l">Dump site</span>${optsRow('dumpId',[['','Default']].concat(dumps().map(x=>[x.id,x.name])),d.dumpId||'')}</div>`:''}
-    ${rentalField}
-    ${accessFields}
-    <div class="f"><label for="j-note">Notes</label><textarea id="j-note" name="note" placeholder="Gate code, placement, permit...">${esc(d.note)}</textarea></div>
+    <div class="f"><label for="j-note">Notes</label><textarea id="j-note" name="note" placeholder="Gate code, placement, permit..." rows="2">${esc(d.note)}</textarea></div>
+    ${d.type!=='pickup'?`<label class="chk"><input type="checkbox" name="autoPickup"${d.autoPickup?' checked':''}> Auto-schedule the pickup (day ${esc(d.rentalDays)})</label>`:''}
+    <div class="f"><button type="button" class="chip" style="align-self:flex-start" data-act="setfield" data-name="more" data-v="${showMore?'':'1'}">${showMore?'Fewer options ▴':'More options ▾'}</button>${showMore?'':'<span class="hint">Exact time, rental days, what is going in, where it goes, dump site</span>'}</div>
+    ${showMore?moreFields:''}
     ${advHtml(jobAdvice(d,'form'))}
-    <div class="actions"><button type="submit" class="btn primary">${editing?'Save job':'Schedule job'}</button></div>
+    <div class="actions"><button type="submit" class="btn primary">${editing?'Save job':'Schedule job'}</button>${editing?'':'<button type="submit" class="btn" data-text="1">Schedule + text customer</button>'}</div>
   </form>`);
 }
 
@@ -623,7 +629,7 @@ function recentCust(){
 function openJobNew(over){ui.draft=newJobDraft(over);jobForm()}
 
 function jobDetail(id){
-  const j=job(id);if(!j)return;
+  const j=job(id);if(!j)return;ui.wrapFor=null;
   ui.sheet='jobdetail';
   const c=cust(j.customerId), tr=truck(j.truckId), dr=driver(j.driverId), ph=jobPhone(j);
   const when=(j.time?fmtTime(j.time)+' · ':'')+WIN[j.window||'any'];
@@ -637,7 +643,7 @@ function jobDetail(id){
   else if(j.status==='enroute')acts=`<button class="btn primary" data-act="job-done" data-id="${j.id}">Complete</button>`;
   if(j.status==='done'&&j.type!=='drop')acts+=`<button class="btn" data-act="dump-log" data-id="${j.id}">${j.dump?'Edit weight ticket':'Log weight ticket'}</button>`;
   if(j.status==='done')acts+=`<button class="btn" data-act="job-costs" data-id="${j.id}">${j.costs?'Edit job costs':'Job costs'}</button>`;
-  if(j.status==='done')acts+=(j.invoiceId&&inv(j.invoiceId))?`<button class="btn primary" data-act="inv-open" data-id="${j.invoiceId}">View invoice</button>`:`<button class="btn primary" data-act="inv-from-job" data-id="${j.id}">Create invoice</button>`;
+  if(j.status==='done')acts+=(j.invoiceId&&inv(j.invoiceId))?`<button class="btn primary" data-act="inv-open" data-id="${j.invoiceId}">View invoice</button>`:`<button class="btn primary" data-act="inv-send" data-id="${j.id}">${ph?'Invoice & text':'Invoice & share'}</button><button class="btn" data-act="inv-from-job" data-id="${j.id}">Review invoice</button>`;
   if(isOpen(j))acts+=`<button class="btn" data-act="job-edit" data-id="${j.id}">Edit</button>`;
   if(j.status==='enroute'||j.status==='done'||j.status==='cancelled')acts+=`<button class="btn" data-act="job-reopen" data-id="${j.id}">${j.status==='cancelled'?'Restore':'Undo'}</button>`;
   if(isOpen(j))acts+=`<button class="btn danger" data-act="job-cancel" data-id="${j.id}">Cancel job</button>`;
@@ -656,6 +662,7 @@ function jobDetail(id){
   ${j.note?`<dt>Notes</dt><dd>${esc(j.note)}</dd>`:''}</dl>
   ${advHtml(j.status==='done'?doneAdvice(j):isOpen(j)?jobAdvice(j):[])}
   ${txt}<div class="actions">${acts}</div>
+  ${j.status==='done'&&j.invoiceId&&inv(j.invoiceId)&&inv(j.invoiceId).status!=='paid'?`<h2>Collect payment</h2>${quickPay(inv(j.invoiceId),false)}`:''}
   ${j.status==='done'?moneyBlock(j):''}${photosHtml(j)}`);
   hydratePhotos();
 }
@@ -746,6 +753,9 @@ function settingsSheet(){
     <h2>Quick picks</h2>
     <div class="f"><label for="s-do">Rental length chips (days, comma separated)</label><input id="s-do" name="dayOpts" value="${esc(dayOpts().join(', '))}"></div>
     <div class="f"><label for="s-ex">Extra charges (one per line: name, amount)</label><textarea id="s-ex" name="extras" rows="6">${esc(extraList().map(x=>x.label+', '+(Number(x.rate)||0)).join('\n'))}</textarea><span class="hint">These show as one-tap chips on invoices. Use a negative amount for a discount.</span></div>
+    <h2>Workflow</h2>
+    <label class="chk"><input type="checkbox" name="wrapUp"${db.settings.wrapUp!==false?' checked':''}> Show a wrap-up screen after Complete (photo, ticket, invoice, paid)</label>
+    <div class="f"><label for="s-pi">How customers can pay (added to invoice text)</label><textarea id="s-pi" name="payInfo" rows="2" placeholder="e.g. Zelle 702-555-0100, or cash/check on pickup">${esc(db.settings.payInfo||'')}</textarea></div>
     <h2>Typical job costs</h2><p class="sm mute" style="margin-top:0">Pre-fills the Job costs form so profit per job is quick to track.</p>
     <div class="f2" style="grid-template-columns:repeat(3,1fr)"><div class="f"><label for="s-jf">Fuel ($)</label><input id="s-jf" name="jcFuel" type="number" inputmode="decimal" min="0" step="1" value="${esc((db.settings.jobCost||{}).fuel||0)}"></div><div class="f"><label for="s-jl">Labor ($)</label><input id="s-jl" name="jcLabor" type="number" inputmode="decimal" min="0" step="1" value="${esc((db.settings.jobCost||{}).labor||0)}"></div><div class="f"><label for="s-jo">Other ($)</label><input id="s-jo" name="jcOther" type="number" inputmode="decimal" min="0" step="1" value="${esc((db.settings.jobCost||{}).other||0)}"></div></div>
     <h2>Text messages</h2><p class="sm mute" style="margin-top:0">One-tap texts open in Messages for you to send. Placeholders: {name} {business} {type} {date} {window} {address} {due} {over} {fee} {num} {total}</p>
@@ -783,7 +793,7 @@ function vInvoices(){
     const a=diff(t,invDue(i)), tot=invTotals(i).total;
     const pill=i.status==='paid'?`<span class="pill good">Paid ${esc(shortDay(i.paidDate||i.date))}</span>`:a>0?`<span class="pill bad">${a}d overdue</span>`:a===0?`<span class="pill warn">Due today</span>`:`<span class="pill plain">Due ${esc(shortDay(invDue(i)))}</span>`;
     return `<div class="card" data-act="inv-open" data-id="${i.id}" style="cursor:pointer"><div class="row"><b>#${i.number}</b><span class="spacer"></span><b style="font-size:18px;font-variant-numeric:tabular-nums">${money(tot)}</b></div>
-      <div style="font-weight:700;margin-top:2px">${esc(i.who)}</div><div class="row sm mute" style="margin-top:2px"><span>${esc(shortDay(i.date))}</span><span class="spacer"></span>${pill}</div></div>`}).join('')+`</div>`;
+      <div style="font-weight:700;margin-top:2px">${esc(i.who)}</div><div class="row sm mute" style="margin-top:2px"><span>${esc(shortDay(i.date))}</span><span class="spacer"></span>${pill}</div>${i.status!=='paid'?quickPay(i,a>0):''}</div>`}).join('')+`</div>`;
 }
 
 function invoiceFromJob(j){
@@ -861,7 +871,7 @@ function saveInvoice(f){
     status:d.status,method:d.status==='paid'?(d.method||''):'',paidDate:d.status==='paid'?(d.paidDate||today()):'',note:(d.note||'').trim()};
   if(d.id){Object.assign(inv(d.id),rec)}
   else{const n={id:uid(),number:db.settings.nextInvoice++};Object.assign(n,rec);db.invoices.push(n);(rec.jobIds||[]).forEach(id=>{const j=job(id);if(j)j.invoiceId=n.id})}
-  save();closeSheet();render();toast('Invoice saved');
+  save();const w=ui.wrapFor;closeSheet();render();toast('Invoice saved');if(w&&(rec.jobIds||[]).includes(w))wrapSheet(w);
 }
 function invText(d){
   const t=invTotals(d), s=db.settings;
@@ -869,7 +879,7 @@ function invText(d){
     'INVOICE'+(d.number?' #'+d.number:''),'Date: '+fullDay(d.date),'Due: '+fullDay(invDue(d)),'',
     'Bill to: '+d.who,d.address?'Job site: '+d.address:'','',
     ...d.lines.map(l=>l.desc+(Number(l.qty)!==1?' ('+l.qty+' x '+money(l.rate)+')':'')+': '+money((Number(l.qty)||0)*(Number(l.rate)||0))),'',
-    'Subtotal: '+money(t.sub),(Number(d.taxRate)?'Tax ('+d.taxRate+'%): '+money(t.tax):''),'TOTAL: '+money(t.total),d.status==='paid'?'PAID':'',d.note?'\n'+d.note:''].filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n');
+    'Subtotal: '+money(t.sub),(Number(d.taxRate)?'Tax ('+d.taxRate+'%): '+money(t.tax):''),'TOTAL: '+money(t.total),d.status==='paid'?'PAID':'',(s.payInfo&&d.status!=='paid')?'\nHow to pay: '+s.payInfo:'',d.note?'\n'+d.note:''].filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n');
 }
 async function shareInvoice(d){
   const text=invText(d);
@@ -886,7 +896,7 @@ function printInvoice(d){
   <p><b>Bill to:</b> ${esc(d.who)}<br>${d.address?'Job site: '+esc(d.address):''}</p>
   <table><thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>
   ${d.lines.map(l=>`<tr><td>${esc(l.desc)}</td><td class="r">${esc(l.qty)}</td><td class="r">${money(l.rate)}</td><td class="r">${money((Number(l.qty)||0)*(Number(l.rate)||0))}</td></tr>`).join('')}
-  </tbody></table><div style="text-align:right">Subtotal ${money(t.sub)}<br>${Number(d.taxRate)?'Tax ('+esc(d.taxRate)+'%) '+money(t.tax)+'<br>':''}<b style="font-size:18px">Total ${money(t.total)}</b></div>${d.note?'<p>'+esc(d.note)+'</p>':''}`;
+  </tbody></table><div style="text-align:right">Subtotal ${money(t.sub)}<br>${Number(d.taxRate)?'Tax ('+esc(d.taxRate)+'%) '+money(t.tax)+'<br>':''}<b style="font-size:18px">Total ${money(t.total)}</b></div>${(s.payInfo&&d.status!=='paid')?'<p><b>How to pay:</b> '+esc(s.payInfo)+'</p>':''}${d.note?'<p>'+esc(d.note)+'</p>':''}`;
   try{window.print()}catch(e){toast('Printing is not available here')}
 }
 
@@ -968,7 +978,7 @@ function saveDump(f){
   const tons=Number(v.tons);if(!(tons>=0)||v.tons==='')return toast('Enter the weight in tons');
   const site=loc(v.siteId),rate=site?Number(site.feePerTon)||0:0;
   j.dump={siteId:v.siteId||'',siteName:site?site.name:'',tons,ticket:(v.ticket||'').trim(),rate,fee:Math.round(tons*rate*100)/100,date:j.doneDate||today()};
-  save();closeSheet();render();toast('Dump ticket saved');
+  save();const w=ui.wrapFor;closeSheet();render();toast('Weight ticket saved');if(w===j.id)wrapSheet(w);
 }
 
 
@@ -979,6 +989,7 @@ function applyQuickSettings(v){
   SIZES.forEach(z=>{if(v['inc'+z]!=null)s.included[z]=Math.max(0,Number(v['inc'+z])||0)});
   if(v.overRate!=null)s.overRate=Math.max(0,Number(v.overRate)||0);
   if(v.disposalMode)s.disposalMode=v.disposalMode;
+  if('jcFuel' in v){s.wrapUp=!!v.wrapUp;s.payInfo=(v.payInfo||'').trim()}
   if(v.dayOpts!=null){const a=String(v.dayOpts).split(/[,\s]+/).map(Number).filter(n=>n>0&&n<=365).filter((x,i,r)=>r.indexOf(x)===i).sort((x,y)=>x-y);s.dayOpts=a.length?a:[3,7,10,14,30]}
   if(v.extras!=null){s.extras=String(v.extras).split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(.*?)[,\t ]+(-?\d+(?:\.\d+)?)\s*$/);return m&&m[1].trim()?{label:m[1].trim().replace(/[,\s]+$/,''),rate:Number(m[2])}:{label:l,rate:0}})}
   if(v.jcFuel!=null)s.jobCost={fuel:Number(v.jcFuel)||0,labor:Number(v.jcLabor)||0,other:Number(v.jcOther)||0};
@@ -1194,7 +1205,7 @@ async function addPhoto(jid,kind,file){
     const blob=await shrink(file);const id=uid();
     await pPut({id,jobId:jid,blob});
     j.photos=j.photos||[];j.photos.push({id,kind,at:new Date().toISOString()});
-    save();if(ui.sheet==='jobdetail'&&ui.openJob===jid)jobDetail(jid);else render();toast('Photo saved');
+    save();if(ui.sheet==='wrap'&&ui.wrapFor===jid)wrapSheet(jid);else if(ui.sheet==='jobdetail'&&ui.openJob===jid)jobDetail(jid);else render();toast('Photo saved');
   }catch(e){toast('Could not save the photo on this device')}
 }
 async function viewPhoto(jid,pid){
@@ -1217,6 +1228,47 @@ function delPhoto(){
   const vp=ui.vphoto;if(!vp||!confirm('Delete this photo?'))return;
   const j=job(vp.jid);if(j)j.photos=(j.photos||[]).filter(p=>p.id!==vp.pid);
   pDel(vp.pid).catch(()=>{});save();closeViewer();if(ui.sheet==='jobdetail'&&j)jobDetail(vp.jid);toast('Photo deleted');
+}
+
+
+/* ---------- fast path: wrap-up, one-tap invoice, one-tap paid ---------- */
+function makeInvoice(j){
+  const n={id:uid(),number:db.settings.nextInvoice++,customerId:j.customerId||'',who:jobWho(j),address:j.address,date:today(),jobIds:[j.id],lines:invoiceFromJob(j),taxRate:Number(db.settings.taxRate)||0,status:'unpaid',method:'',paidDate:'',note:''};
+  db.invoices.push(n);j.invoiceId=n.id;return n;
+}
+function sendInvoice(i){
+  const c=cust(i.customerId),ph=c&&c.phone;
+  if(ph)location.href=smsUrl(ph,invText(i));else shareInvoice(i);
+}
+function reopenCtx(){
+  if(ui.sheet==='wrap'&&ui.wrapFor)wrapSheet(ui.wrapFor);
+  else if(ui.sheet==='jobdetail'&&ui.openJob&&job(ui.openJob))jobDetail(ui.openJob);
+}
+function quickPay(i,overdue){
+  const c=cust(i.customerId),ph=c&&c.phone;
+  return `<div class="chips" style="flex-wrap:wrap;overflow:visible;margin-top:8px;align-items:center"><span class="sm mute">Paid by</span>${[['cash','Cash'],['check','Check'],['card','Card'],['ach','Zelle / ACH'],['app','Venmo']].map(([k,l])=>`<button type="button" class="chip" data-act="inv-paid" data-id="${i.id}" data-v="${k}">${l}</button>`).join('')}${ph?`<button type="button" class="chip" data-act="inv-remind" data-id="${i.id}">${overdue?'Text reminder':'Text invoice reminder'}</button>`:''}</div>`;
+}
+function wrapSheet(id){
+  const j=job(id);if(!j)return;
+  ui.sheet='wrap';ui.wrapFor=id;ui.openJob=id;
+  const ph=j.photos||[],i=j.invoiceId&&inv(j.invoiceId),phone=jobPhone(j);
+  const pk=j.type==='pickup'?'pickup':'place',hasPhoto=ph.some(p=>p.kind===pk);
+  const row=(done,label,body)=>`<div class="card" style="margin-bottom:8px"><div class="row" style="gap:8px"><span class="pill ${done?'good':'plain'}">${done?'Done':'To do'}</span><b>${label}</b></div>${body?`<div class="row" style="margin-top:8px;flex-wrap:wrap">${body}</div>`:''}</div>`;
+  const photoBtn=`<label class="btn sm${hasPhoto?'':' primary'}">${hasPhoto?'Add another photo':'Take photo'}<input class="fileh" type="file" accept="image/*" data-photo="${pk}" data-jid="${id}" aria-label="Take photo"></label>`;
+  let invBody='';
+  if(!i)invBody=`<button type="button" class="btn primary" data-act="inv-send" data-id="${id}">${phone?'Create & text invoice':'Create & share invoice'}</button><button type="button" class="btn sm" data-act="inv-from-job" data-id="${id}">Review first</button>`;
+  else invBody=`<button type="button" class="btn sm" data-act="inv-send" data-id="${id}">${phone?'Text again':'Share again'}</button><button type="button" class="btn sm" data-act="inv-open" data-id="${i.id}">Edit</button>`;
+  const pj=j.pickupJobId&&job(j.pickupJobId);
+  openSheet(`${head('Job complete')}
+  <p class="hint" style="margin:-4px 0 12px">${esc(jobWho(j))} · ${esc(j.address)}</p>
+  ${row(hasPhoto,j.type==='pickup'?'Pickup photo':'Placement photo',photoBtn)}
+  ${j.type!=='drop'?row(!!j.dump,'Weight ticket'+(j.dump?' · '+esc(j.dump.tons)+' tons':''),`<button type="button" class="btn sm${j.dump?'':' primary'}" data-act="dump-log" data-id="${id}">${j.dump?'Edit ticket':'Log weight'}</button>`):''}
+  ${row(!!i,'Invoice'+(i?' #'+i.number+' · '+money(invTotals(i).total):''),invBody)}
+  ${i&&i.status==='paid'?row(true,'Paid · '+esc(PAYLBL[i.method]||'paid'),''):''}
+  ${i&&i.status!=='paid'?quickPay(i,false):''}
+  ${pj?`<p class="hint">Pickup auto-scheduled for ${esc(fullDay(pj.date))}.</p>`:''}
+  ${j.type!=='drop'&&!j.dump&&!i?'<p class="hint">Log the weight ticket before invoicing so disposal or overweight is included.</p>':''}
+  <div class="actions" style="margin-top:12px"><button type="button" class="btn primary" data-act="sheet-close">Done</button><button type="button" class="btn" data-act="job-detail-open" data-id="${id}">Job details</button><button type="button" class="btn" data-act="job-reopen" data-id="${id}">Undo complete</button></div>`);
 }
 
 /* ---------- onboarding wizard ---------- */
@@ -1496,11 +1548,18 @@ function completeJob(id){
   else if(j.type==='pickup'){const b=box(j.boxId);if(b)toYard(b)}
   else{const o=box(j.boxId),n=box(j.newBoxId);if(o)toYard(o);if(n)setOut(n)}
   j.status='done';j.completedAt=new Date().toISOString();j.doneDate=t;
-  save();refresh();toast('Job complete');
+  if(j.autoPickup&&!j.pickupJobId&&j.type!=='pickup'){
+    const pb=j.type==='swap'?j.newBoxId:j.boxId;
+    const pj={id:uid(),status:'scheduled',created:Date.now(),type:'pickup',date:addDays(t,days),window:'any',time:'',customerId:j.customerId,who:j.who||'',address:j.address,boxId:pb,newBoxId:'',size:'',truckId:'',driverId:'',rentalDays:days,dumpId:'',note:'Auto-scheduled when delivered',material:'',placement:'',permit:'',callAhead:!!j.callAhead,boards:false,autoFrom:j.id};
+    db.jobs.push(pj);j.pickupJobId=pj.id;
+  }
+  save();
+  if(db.settings.wrapUp!==false){render();wrapSheet(id)}else{refresh();toast('Job complete'+(j.pickupJobId?'. Pickup set for '+shortDay(job(j.pickupJobId).date):''))}
 }
 function reopenJob(id){
   const j=job(id);if(!j)return;
   restore(j);j.status='scheduled';delete j.completedAt;
+  if(j.pickupJobId){const pj=job(j.pickupJobId);if(pj&&pj.status==='scheduled'&&pj.autoFrom===j.id)db.jobs=db.jobs.filter(x=>x!==pj);delete j.pickupJobId}
   save();refresh();toast('Job reopened');
 }
 function cancelJob(id){
@@ -1532,7 +1591,7 @@ function readForm(f){
   return o;
 }
 
-function saveJobForm(f){
+function saveJobForm(f,textIt){
   const d=Object.assign(ui.draft,readForm(f));
   d.address=(d.address||'').trim();
   if(!d.date)return toast('Pick a date');
@@ -1548,19 +1607,21 @@ function saveJobForm(f){
   const rec={type:d.type,date:d.date,window:d.window,time:d.time,customerId:cid,who:who||(cust(cid)||{}).name||'',address:d.address,
     boxId:d.boxId||'',newBoxId:d.type==='swap'?(d.newBoxId||''):'',size:d.type==='drop'?(d.size||''):'',truckId:d.truckId||'',driverId:d.driverId||'',
     rentalDays:Number(d.rentalDays)||db.settings.rentalDays,dumpId:d.type!=='drop'?(d.dumpId||''):'',note:(d.note||'').trim(),
-    material:d.material||'',placement:d.placement||'',permit:d.placement==='street'?(d.permit||''):'',callAhead:!!d.callAhead,boards:!!d.boards};
-  if(d.id){const j=job(d.id);Object.assign(j,rec)}
-  else db.jobs.push(Object.assign({id:uid(),status:'scheduled',created:Date.now()},rec));
+    material:d.material||'',placement:d.placement||'',permit:d.placement==='street'?(d.permit||''):'',callAhead:!!d.callAhead,boards:!!d.boards,autoPickup:d.type!=='pickup'&&!!d.autoPickup};
+  let sj;
+  if(d.id){sj=job(d.id);Object.assign(sj,rec)}
+  else{sj=Object.assign({id:uid(),status:'scheduled',created:Date.now()},rec);db.jobs.push(sj)}
   save();
   if(rec.date!==ui.date&&ui.tab==='today')ui.date=rec.date;
   closeSheet();render();toast(d.id?'Job saved':'Job scheduled');
+  if(textIt){const ph=(cust(cid)||{}).phone;if(ph)location.href=smsUrl(ph,fillTpl(tpl('confirm'),jobCtx(sj)));else toast('Scheduled. No phone number to text.')}
 }
 
 function onSubmit(e){
   const f=e.target.closest('form[data-form]');if(!f)return;
   e.preventDefault();
   const k=f.dataset.form, v=readForm(f);
-  if(k==='job')return saveJobForm(f);
+  if(k==='job')return saveJobForm(f,!!(e.submitter&&e.submitter.dataset&&e.submitter.dataset.text));
   if(k==='invoice')return saveInvoice(f);
   if(k==='out')return saveOut(f);
   if(k==='wiz'){wizSync();const w=ui.wiz;
@@ -1768,11 +1829,11 @@ document.addEventListener('click',e=>{
     case 'jobsview':ui.jobsView=v;render();break;
     case 'jobstype':ui.jobsType=v;render();break;
     case 'boxfilter':ui.boxFilter=v;render();break;
-    case 'sheet-close':closeSheet();break;
+    case 'sheet-close':if(ui.sheet==='wrap')ui.wrapFor=null;closeSheet();break;
     case 'settings':settingsSheet();break;
     case 'job-new':openJobNew();break;
     case 'job-open':ui.openJob=id;jobDetail(id);break;
-    case 'job-edit':{const j=job(id);if(j){ui.draft=Object.assign(newJobDraft(),j,{customerId:cust(j.customerId)?j.customerId:'',newName:cust(j.customerId)?'':(j.who||'')});jobForm()}break}
+    case 'job-edit':{const j=job(id);if(j){ui.draft=Object.assign(newJobDraft(),j,{autoPickup:!!j.autoPickup,customerId:cust(j.customerId)?j.customerId:'',newName:cust(j.customerId)?'':(j.who||'')});jobForm()}break}
     case 'job-start':e.stopPropagation();startJob(id);break;
     case 'job-done':e.stopPropagation();completeJob(id);break;
     case 'job-reopen':reopenJob(id);break;
@@ -1832,7 +1893,11 @@ document.addEventListener('click',e=>{
     case 'yardfilter':ui.yardFilter=v;render();break;
     case 'move-new':ui.draft=null;ui.sheet=null;moveSheet();break;
     case 'dump-log':dumpSheet(id);break;
+    case 'job-detail-open':ui.wrapFor=null;ui.openJob=id;jobDetail(id);break;
     case 'job-costs':costSheet(id);break;
+    case 'inv-send':{const j=job(id);if(!j)break;let i=j.invoiceId&&inv(j.invoiceId);if(!i)i=makeInvoice(j);save();render();reopenCtx();sendInvoice(i);break}
+    case 'inv-paid':{const i=inv(id);if(!i)break;i.status='paid';i.method=v;i.paidDate=today();save();render();reopenCtx();toast('Marked paid · '+(PAYLBL[v]||v));break}
+    case 'inv-remind':{const i=inv(id);const c=i&&cust(i.customerId);if(c&&c.phone)location.href=smsUrl(c.phone,fillTpl(tpl('pay'),{name:i.who,business:db.settings.business,num:i.number,total:money(invTotals(i).total)}));break}
     case 'adv':advSheet();break;
     case 'comp':compSheet();break;
     case 'size-add':{const f=el.closest('form'),v0=readForm(f),n=Math.round(Number(v0.newsize));if(!(n>0&&n<=100)){toast('Enter a size in yards');break}
